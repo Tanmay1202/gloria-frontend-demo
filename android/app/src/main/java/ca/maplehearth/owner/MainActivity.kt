@@ -20,7 +20,6 @@ class MainActivity : ComponentActivity() {
     private val notificationPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ ->
-        // Order listener still operates cleanly even if notification permission is declined
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,12 +53,19 @@ class MainActivity : ComponentActivity() {
                         onAcceptOrder = { id, mins -> OrderHub.acceptOrder(id, mins) },
                         onMarkReady = { id -> OrderHub.markOrderReady(id) },
                         onCompleteOrder = { id -> OrderHub.completeOrder(id, markPaid = true) },
-                        onMarkPaidOnly = { order -> OrderHub.markOrderPaid(order) },
                         onDeclineOrder = { id, reason -> OrderHub.declineOrder(id, reason) },
+                        onMarkPrinted = { id -> OrderHub.markOrderPrinted(id) },
                         onMuteRinging = { OrderHub.muteCurrentRinging() },
                         onTestRing = { OrderHub.testRing() },
                         onToggleAcceptingOrders = { accepting -> OrderHub.toggleAcceptingOrders(accepting) },
                         onToggleBuiltInBell = { enabled -> OrderHub.setUseBuiltInBell(enabled) },
+                        onToggleAutoRedirect = { enabled -> OrderHub.setAutoRedirectToAll(enabled) },
+                        onSelectPrinter = { label -> OrderHub.setSavedPrinterLabel(label) },
+                        onLoadEndOfDay = { dateIso -> OrderHub.loadEndOfDayReport(dateIso) },
+                        onLoadMenuAndAddons = { OrderHub.loadMenuAndAddons() },
+                        onToggleMenuItem = { item -> OrderHub.toggleMenuItemAvailable(item) },
+                        onToggleAddonGroup = { group -> OrderHub.toggleAddonGroupAvailable(group) },
+                        onToggleAddonOption = { opt -> OrderHub.toggleAddonOptionAvailable(opt) },
                         onRefreshNow = { OrderHub.syncNow() },
                         onDismissError = { OrderHub.clearErrorBanner() },
                         onSignOut = { OrderHub.signOut() }

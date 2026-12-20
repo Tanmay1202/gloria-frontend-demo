@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Plus, Minus, Search, Utensils, MessageSquarePlus } from 'lucide-react';
+import React from 'react';
+import { Plus, Search, Utensils, SlidersHorizontal } from 'lucide-react';
 import { formatCAD } from '../lib/format';
 
 export default function MenuSection({
@@ -11,13 +11,10 @@ export default function MenuSection({
   onSearchChange,
   dietaryFilter,
   onDietaryChange,
-  cartMap,
-  onAddItem,
-  onDecrementItem,
-  onUpdateItemNote,
+  cartQuantityByItemId,
+  addonGroupsById,
+  onItemClick,
 }) {
-  const [editingNoteId, setEditingNoteId] = useState(null);
-
   return (
     <section className="space-y-5">
       {/* Search + Category Filter Bar */}
@@ -29,8 +26,8 @@ export default function MenuSection({
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search poutine, burger, salmon..."
-              className="w-full rounded-xl border border-stone-200 bg-cream/60 py-2 pl-9 pr-3 text-sm text-ink placeholder:text-stone-400 focus:border-maple-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-maple-500/15"
+              placeholder="Search schnitzel, burger, poutine, lasagna..."
+              className="w-full rounded-xl border border-stone-200 bg-cream/60 py-2 pl-9 pr-3 text-sm text-ink placeholder:text-stone-400 focus:border-gloria-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-gloria-500/15"
             />
           </div>
 
@@ -65,7 +62,7 @@ export default function MenuSection({
                 onClick={() => onSelectCategory(cat)}
                 className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   active
-                    ? 'bg-ink text-white shadow-sm'
+                    ? 'bg-gloria-500 text-white shadow-sm'
                     : 'bg-stone-100 text-muted hover:bg-stone-200/80 hover:text-ink'
                 }`}
               >
@@ -102,22 +99,31 @@ export default function MenuSection({
 
                   <div className="grid gap-3 sm:grid-cols-2">
                     {catItems.map((item) => {
-                      const cartEntry = cartMap[item.id];
-                      const qty = cartEntry?.quantity || 0;
-                      const isNoteOpen = editingNoteId === item.id;
+                      const inCartQty = cartQuantityByItemId[item.id] || 0;
+                      const activeGroups = (item.addon_group_ids || []).filter(
+                        (gid) => addonGroupsById[gid]?.is_available !== false
+                      );
+                      const hasAddons = activeGroups.length > 0;
 
                       return (
                         <div
                           key={item.id}
                           className={`group flex flex-col justify-between rounded-2xl border bg-white p-4 transition ${
-                            qty > 0
-                              ? 'border-maple-500/60 ring-1 ring-maple-500/20 shadow-sm'
+                            inCartQty > 0
+                              ? 'border-gloria-500/70 ring-1 ring-gloria-500/20 shadow-sm'
                               : 'border-stone-200/90 hover:border-stone-300 hover:shadow-sm'
                           }`}
                         >
                           <div>
                             <div className="flex items-start justify-between gap-2">
-                              <h3 className="font-semibold leading-snug text-ink">{item.name}</h3>
+                              <h3 className="font-semibold leading-snug text-ink">
+                                {item.name}
+                                {inCartQty > 0 && (
+                                  <span className="ml-2 inline-flex items-center rounded-full bg-gloria-100 px-2 py-0.5 text-[11px] font-bold text-gloria-700">
+                                    {inCartQty} in bag
+                                  </span>
+                                )}
+                              </h3>
                               <span className="shrink-0 font-semibold tabular-nums text-ink">
                                 {formatCAD(item.price_cents)}
                               </span>
@@ -129,81 +135,37 @@ export default function MenuSection({
                               </p>
                             )}
 
-                            {item.dietary_tags?.length > 0 && (
-                              <div className="mt-2.5 flex flex-wrap gap-1.5">
-                                {item.dietary_tags.map((tag) => (
-                                  <span
-                                    key={tag}
-                                    className="inline-flex items-center rounded-md bg-pine-50 px-2 py-0.5 text-[11px] font-semibold text-pine-700"
-                                  >
-                                    {tag}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="mt-4 pt-3 border-t border-stone-100">
-                            <div className="flex items-center justify-between gap-2">
-                              {qty > 0 ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingNoteId(isNoteOpen ? null : item.id)}
-                                  className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-maple-600"
+                            <div className="mt-2.5 flex flex-wrap gap-1.5">
+                              {(item.dietary_tags || []).map((tag) => (
+                                <span
+                                  key={tag}
+                                  className="inline-flex items-center rounded-md bg-pine-50 px-2 py-0.5 text-[11px] font-semibold text-pine-700"
                                 >
-                                  <MessageSquarePlus className="h-3.5 w-3.5" />
-                                  {cartEntry?.notes ? 'Edit note' : 'Add kitchen note'}
-                                </button>
-                              ) : (
-                                <span className="text-xs text-stone-400">Made fresh to order</span>
-                              )}
-
-                              {qty === 0 ? (
-                                <button
-                                  type="button"
-                                  onClick={() => onAddItem(item)}
-                                  className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-maple-600 active:scale-[0.98]"
-                                >
-                                  <Plus className="h-3.5 w-3.5" />
-                                  Add
-                                </button>
-                              ) : (
-                                <div className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-cream p-0.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => onDecrementItem(item.id)}
-                                    aria-label={`Remove one ${item.name}`}
-                                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-ink shadow-sm transition hover:bg-stone-100"
-                                  >
-                                    <Minus className="h-3.5 w-3.5" />
-                                  </button>
-                                  <span className="min-w-[24px] text-center text-sm font-bold tabular-nums text-ink">
-                                    {qty}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => onAddItem(item)}
-                                    aria-label={`Add one more ${item.name}`}
-                                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-maple-500 text-white shadow-sm transition hover:bg-maple-600"
-                                  >
-                                    <Plus className="h-3.5 w-3.5" />
-                                  </button>
-                                </div>
+                                  {tag}
+                                </span>
+                              ))}
+                              {hasAddons && (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-gloria-50 px-2 py-0.5 text-[11px] font-semibold text-gloria-700">
+                                  <SlidersHorizontal className="h-3 w-3" />
+                                  Choices &amp; Add-ons
+                                </span>
                               )}
                             </div>
+                          </div>
 
-                            {qty > 0 && (isNoteOpen || cartEntry?.notes) && (
-                              <div className="mt-2.5">
-                                <input
-                                  type="text"
-                                  maxLength={140}
-                                  value={cartEntry?.notes || ''}
-                                  onChange={(e) => onUpdateItemNote(item.id, e.target.value)}
-                                  placeholder="e.g. No onions, gravy on the side"
-                                  className="w-full rounded-lg border border-stone-200 bg-cream/60 px-2.5 py-1.5 text-xs text-ink placeholder:text-stone-400 focus:border-maple-500 focus:bg-white focus:outline-none"
-                                />
-                              </div>
-                            )}
+                          <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-3">
+                            <span className="text-xs text-stone-400">
+                              {hasAddons ? 'Customize add-ons' : 'Prepared fresh'}
+                            </span>
+
+                            <button
+                              type="button"
+                              onClick={() => onItemClick(item)}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-gloria-500 active:scale-[0.98]"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                              {hasAddons ? 'Customize & Add' : 'Add'}
+                            </button>
                           </div>
                         </div>
                       );

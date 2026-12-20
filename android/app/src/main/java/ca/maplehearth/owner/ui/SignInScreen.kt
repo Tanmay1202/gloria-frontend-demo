@@ -56,8 +56,8 @@ fun SignInScreen(
     ) {
         Surface(
             modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            color = AppColors.Surface,
+            shape = RoundedCornerShape(20.dp),
+            color = AppColors.White,
             shadowElevation = 2.dp
         ) {
             Column(
@@ -67,7 +67,7 @@ fun SignInScreen(
                 Box(
                     modifier = Modifier
                         .size(48.dp)
-                        .background(AppColors.Maple, RoundedCornerShape(14.dp)),
+                        .background(AppColors.GloriaOrange, RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -80,13 +80,13 @@ fun SignInScreen(
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "Maple & Hearth Orders",
+                        text = "Schnitzelz Orders",
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = AppColors.Ink
                     )
                     Text(
-                        text = "Sign in to connect this counter device to live customer orders.",
+                        text = "Sign in to connect this device to live incoming orders.",
                         fontSize = 13.sp,
                         color = AppColors.Muted
                     )
@@ -99,7 +99,7 @@ fun SignInScreen(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(12.dp)
                 )
 
                 OutlinedTextField(
@@ -109,18 +109,18 @@ fun SignInScreen(
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(12.dp)
                 )
 
                 if (!errorMessage.isNullOrBlank()) {
                     Surface(
-                        color = AppColors.DangerLight,
-                        shape = RoundedCornerShape(12.dp),
+                        color = AppColors.GloriaRedBg,
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = errorMessage,
-                            color = AppColors.Danger,
+                            color = AppColors.GloriaRed,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(12.dp)
                         )
@@ -132,9 +132,9 @@ fun SignInScreen(
                 Button(
                     onClick = { onSignIn(email, password) },
                     enabled = !isSigningIn && email.isNotBlank() && password.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.Maple)
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.GloriaOrange)
                 ) {
                     if (isSigningIn) {
                         CircularProgressIndicator(
@@ -143,7 +143,7 @@ fun SignInScreen(
                             modifier = Modifier.size(20.dp)
                         )
                     } else {
-                        Text("Connect Counter Device", fontWeight = FontWeight.Bold)
+                        Text("SIGN IN", fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -154,8 +154,8 @@ fun SignInScreen(
                         onSignIn(BuildConfig.DEMO_OWNER_EMAIL, BuildConfig.DEMO_OWNER_PASSWORD)
                     },
                     enabled = !isSigningIn,
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
-                    shape = RoundedCornerShape(14.dp)
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape = RoundedCornerShape(10.dp)
                 ) {
                     Text("Use Demo Restaurant Account", fontSize = 13.sp, color = AppColors.Ink)
                 }

@@ -14,8 +14,12 @@ import ca.maplehearth.owner.audio.OrderAlarmManager
 import ca.maplehearth.owner.data.SessionStore
 import ca.maplehearth.owner.data.SupabaseApiException
 import ca.maplehearth.owner.data.SupabaseClient
+import ca.maplehearth.owner.model.AddonGroupRow
+import ca.maplehearth.owner.model.AddonOptionRow
 import ca.maplehearth.owner.model.CanadianFormat
 import ca.maplehearth.owner.model.ConnectionState
+import ca.maplehearth.owner.model.EndOfDayReport
+import ca.maplehearth.owner.model.MenuItemRow
 import ca.maplehearth.owner.model.RestaurantOrder
 import ca.maplehearth.owner.model.RestaurantSettings
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +34,11 @@ import kotlinx.coroutines.launch
 data class OrderUiState(
     val orders: List<RestaurantOrder> = emptyList(),
     val settings: RestaurantSettings = RestaurantSettings(),
+    val menuItems: List<MenuItemRow> = emptyList(),
+    val addonGroups: List<AddonGroupRow> = emptyList(),
+    val addonOptions: List<AddonOptionRow> = emptyList(),
+    val endOfDayReport: EndOfDayReport = EndOfDayReport(),
+    val eodLoading: Boolean = false,
     val connectionState: ConnectionState = ConnectionState.CONNECTING,
     val isSignedIn: Boolean = false,
     val isSigningIn: Boolean = false,
@@ -37,6 +46,8 @@ data class OrderUiState(
     val isRinging: Boolean = false,
     val mutedPendingIds: Set<String> = emptySet(),
     val useBuiltInBell: Boolean = false,
+    val autoRedirectToAll: Boolean = true,
+    val savedPrinterLabel: String = "System / Bluetooth Printer",
     val actionInFlightIds: Set<String> = emptySet(),
     val errorBanner: String? = null,
     val signInError: String? = null
@@ -72,14 +83,14 @@ object OrderHub {
         _uiState.update {
             it.copy(
                 useBuiltInBell = sessionStore.useCounterBellSound,
+                autoRedirectToAll = sessionStore.autoRedirectToAll,
+                savedPrinterLabel = sessionStore.savedPrinterLabel,
                 userEmail = sessionStore.userEmail,
                 isSignedIn = sessionStore.hasValidOrRefreshableSession()
             )
         }
         initialized = true
     }
-
-    fun getSessionStore(): SessionStore = sessionStore
 
     fun autoConnectIfNeeded() {
         val state = _uiState.value
@@ -151,7 +162,9 @@ object OrderHub {
             OrderUiState(
                 isSignedIn = false,
                 connectionState = ConnectionState.SIGNED_OUT,
-                useBuiltInBell = sessionStore.useCounterBellSound
+                useBuiltInBell = sessionStore.useCounterBellSound,
+                autoRedirectToAll = sessionStore.autoRedirectToAll,
+                savedPrinterLabel = sessionStore.savedPrinterLabel
             )
         }
     }
@@ -168,7 +181,6 @@ object OrderHub {
         val current = sessionStore.accessToken
         val refresh = sessionStore.refreshToken
         if (current.isNullOrBlank() || refresh.isNullOrBlank()) return null
-
         if (!sessionStore.needsRefresh()) return current
 
         return try {
@@ -176,25 +188,21 @@ object OrderHub {
             sessionStore.saveSession(refreshed)
             refreshed.accessToken
         } catch (e: SupabaseApiException) {
-            if (e.statusCode == 400 || e.statusCode == 401) {
-                // Re-authenticate silently if demo account was active; otherwise sign out
-                if (!sessionStore.manualSignedOut &&
-                    sessionStore.userEmail == BuildConfig.DEMO_OWNER_EMAIL
-                ) {
-                    try {
-                        val reauth = SupabaseClient.signInWithPassword(
-                            BuildConfig.DEMO_OWNER_EMAIL,
-                            BuildConfig.DEMO_OWNER_PASSWORD
-                        )
-                        sessionStore.saveSession(reauth, BuildConfig.DEMO_OWNER_EMAIL)
-                        return reauth.accessToken
-                    } catch (_: Exception) {
-                    }
+            if ((e.statusCode == 400 || e.statusCode == 401) &&
+                !sessionStore.manualSignedOut &&
+                sessionStore.userEmail == BuildConfig.DEMO_OWNER_EMAIL
+            ) {
+                try {
+                    val reauth = SupabaseClient.signInWithPassword(
+                        BuildConfig.DEMO_OWNER_EMAIL,
+                        BuildConfig.DEMO_OWNER_PASSWORD
+                    )
+                    sessionStore.saveSession(reauth, BuildConfig.DEMO_OWNER_EMAIL)
+                    return reauth.accessToken
+                } catch (_: Exception) {
                 }
-                null
-            } else {
-                current
             }
+            if (e.statusCode == 400 || e.statusCode == 401) null else current
         } catch (_: Exception) {
             current
         }
@@ -210,6 +218,85 @@ object OrderHub {
                 _uiState.update { it.copy(errorBanner = null) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(errorBanner = "Sync issue: ${e.message ?: "Network error"}") }
+            }
+        }
+    }
+
+    fun loadMenuAndAddons() {
+        scope.launch {
+            val token = ensureFreshAccessToken() ?: return@launch
+            try {
+                val items = SupabaseClient.fetchMenuItems(token)
+                val groups = SupabaseClient.fetchAddonGroups(token)
+                val options = SupabaseClient.fetchAddonOptions(token)
+                _uiState.update {
+                    it.copy(menuItems = items, addonGroups = groups, addonOptions = options)
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorBanner = "Failed loading menu: ${e.message}") }
+            }
+        }
+    }
+
+    fun toggleMenuItemAvailable(item: MenuItemRow) {
+        scope.launch {
+            val token = ensureFreshAccessToken() ?: return@launch
+            val next = !item.isAvailable
+            _uiState.update { prev ->
+                prev.copy(menuItems = prev.menuItems.map { if (it.id == item.id) it.copy(isAvailable = next) else it })
+            }
+            try {
+                SupabaseClient.setMenuItemAvailable(token, item.id, next)
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorBanner = "Menu update failed: ${e.message}") }
+                loadMenuAndAddons()
+            }
+        }
+    }
+
+    fun toggleAddonGroupAvailable(group: AddonGroupRow) {
+        scope.launch {
+            val token = ensureFreshAccessToken() ?: return@launch
+            val next = !group.isAvailable
+            _uiState.update { prev ->
+                prev.copy(addonGroups = prev.addonGroups.map { if (it.id == group.id) it.copy(isAvailable = next) else it })
+            }
+            try {
+                SupabaseClient.setAddonGroupAvailable(token, group.id, next)
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorBanner = "Add-on group update failed: ${e.message}") }
+                loadMenuAndAddons()
+            }
+        }
+    }
+
+    fun toggleAddonOptionAvailable(option: AddonOptionRow) {
+        scope.launch {
+            val token = ensureFreshAccessToken() ?: return@launch
+            val next = !option.isAvailable
+            _uiState.update { prev ->
+                prev.copy(addonOptions = prev.addonOptions.map { if (it.id == option.id) it.copy(isAvailable = next) else it })
+            }
+            try {
+                SupabaseClient.setAddonOptionAvailable(token, option.id, next)
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorBanner = "Add-on update failed: ${e.message}") }
+                loadMenuAndAddons()
+            }
+        }
+    }
+
+    fun loadEndOfDayReport(dateIso: String? = null) {
+        scope.launch {
+            val token = ensureFreshAccessToken() ?: return@launch
+            _uiState.update { it.copy(eodLoading = true) }
+            try {
+                val report = SupabaseClient.fetchEndOfDayReport(token, dateIso)
+                _uiState.update { it.copy(endOfDayReport = report, eodLoading = false) }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(eodLoading = false, errorBanner = "Report load failed: ${e.message}")
+                }
             }
         }
     }
@@ -278,6 +365,16 @@ object OrderHub {
         }
     }
 
+    fun setAutoRedirectToAll(enabled: Boolean) {
+        sessionStore.autoRedirectToAll = enabled
+        _uiState.update { it.copy(autoRedirectToAll = enabled) }
+    }
+
+    fun setSavedPrinterLabel(label: String) {
+        sessionStore.savedPrinterLabel = label
+        _uiState.update { it.copy(savedPrinterLabel = label) }
+    }
+
     fun toggleAcceptingOrders(accepting: Boolean) {
         scope.launch {
             val token = ensureFreshAccessToken() ?: return@launch
@@ -329,13 +426,12 @@ object OrderHub {
         }
     }
 
-    fun markOrderPaid(order: RestaurantOrder) {
-        performOrderMutation(order.id) { token ->
+    fun markOrderPrinted(orderId: String) {
+        performOrderMutation(orderId) { token ->
             SupabaseClient.updateOrderStatus(
                 accessToken = token,
-                orderId = order.id,
-                newStatus = order.status,
-                paymentStatus = "paid"
+                orderId = orderId,
+                isPrinted = true
             )
         }
     }
@@ -421,7 +517,7 @@ object OrderHub {
         ).apply {
             description = "High-priority alerts when a new customer order arrives."
             enableVibration(true)
-            setSound(null, null) // OrderAlarmManager handles continuous alarm audio cleanly
+            setSound(null, null)
         }
 
         nm.createNotificationChannel(monitorChannel)
@@ -442,11 +538,11 @@ object OrderHub {
             )
 
             val title = if (totalPendingCount > 1) {
-                "$totalPendingCount New Orders Waiting (${order.orderCode})"
+                "$totalPendingCount New Orders Waiting (#${order.orderCode})"
             } else {
-                "New Order ${order.orderCode} · ${CanadianFormat.formatCad(order.totalCents)}"
+                "New Order · ${CanadianFormat.formatCad(order.totalCents)}"
             }
-            val body = "${CanadianFormat.orderTypeDisplay(order)} · ${CanadianFormat.paymentMethodDisplay(order.paymentMethod)} · ${order.customerName}"
+            val body = "${CanadianFormat.orderTypePill(order)} · ${CanadianFormat.paymentMethodPill(order)} · ${order.customerName}"
 
             val notif = NotificationCompat.Builder(appContext, CHANNEL_INCOMING)
                 .setSmallIcon(R.drawable.ic_stat_bell)
@@ -462,7 +558,6 @@ object OrderHub {
 
             nm.notify(NOTIF_INCOMING_ID, notif)
         } catch (_: SecurityException) {
-            // POST_NOTIFICATIONS not granted yet; in-app ringing still functions
         }
     }
 

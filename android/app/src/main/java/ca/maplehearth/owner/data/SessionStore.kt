@@ -30,6 +30,14 @@ class SessionStore(context: Context) {
         get() = prefs.getBoolean("use_counter_bell", false)
         set(value) = prefs.edit().putBoolean("use_counter_bell", value).apply()
 
+    var autoRedirectToAll: Boolean
+        get() = prefs.getBoolean("auto_redirect_all", true)
+        set(value) = prefs.edit().putBoolean("auto_redirect_all", value).apply()
+
+    var savedPrinterLabel: String
+        get() = prefs.getString("saved_printer_label", "System / Bluetooth Printer") ?: "System / Bluetooth Printer"
+        set(value) = prefs.edit().putString("saved_printer_label", value).apply()
+
     fun saveSession(session: AuthSession, fallbackEmail: String? = null) {
         val nowSec = System.currentTimeMillis() / 1000L
         prefs.edit()
@@ -57,6 +65,6 @@ class SessionStore(context: Context) {
 
     fun needsRefresh(): Boolean {
         val nowSec = System.currentTimeMillis() / 1000L
-        return expiresAtEpochSec - nowSec < 600L // refresh if under 10 minutes left
+        return expiresAtEpochSec - nowSec < 600L
     }
 }

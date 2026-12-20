@@ -14,14 +14,14 @@ import {
 } from 'lucide-react';
 import {
   formatCAD,
-  formatCanadianTime,
+  formatGloriaDateTime,
   formatOrderTypeLabel,
   formatPaymentMethodLabel,
 } from '../lib/format';
 
 const STEPS = [
   { key: 'pending', label: 'Order Sent', icon: BellRing },
-  { key: 'preparing', label: 'Preparing', icon: ChefHat },
+  { key: 'preparing', label: 'Accepted', icon: ChefHat },
   { key: 'ready', label: 'Ready', icon: CheckCircle2 },
   { key: 'completed', label: 'Completed', icon: CheckCircle2 },
 ];
@@ -46,13 +46,13 @@ export default function OrderTrackerModal({
   const currentIdx = STATUS_INDEX[order.status] ?? 0;
 
   const statusHeadline = {
-    pending: 'Ringing at the counter tablet...',
+    pending: 'Waiting for restaurant confirmation (ringing at counter)...',
     preparing: `Accepted! Kitchen is preparing your order (~${order.estimated_minutes || 20} min).`,
     ready:
       order.order_type === 'dine_in'
-        ? 'Your order is ready! Our team or counter has it ready.'
-        : 'Your order is ready for pickup at the counter!',
-    completed: 'Order completed & settled. Enjoy your meal!',
+        ? 'Your order is ready!'
+        : 'Your order is ready at the pickup counter!',
+    completed: 'Order completed & paid. Thank you!',
     cancelled: 'This order was declined by the restaurant.',
   }[order.status];
 
@@ -68,27 +68,30 @@ export default function OrderTrackerModal({
           <X className="h-5 w-5" />
         </button>
 
-        {/* Unique Order ID Hero */}
         <div className="text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-pine-50 px-3 py-1 text-xs font-semibold text-pine-700">
             <Clock className="h-3.5 w-3.5" />
-            Placed at {formatCanadianTime(order.created_at, timezone)}
+            {formatGloriaDateTime(order.created_at, timezone)}
           </span>
           <p className="mt-3 text-xs font-semibold uppercase tracking-widest text-muted">
-            Unique Order ID
+            Order ID
           </p>
-          <h2 className="mt-1 font-display text-4xl font-bold tracking-tight text-ink tabular-nums">
-            {order.order_code}
+          <h2 className="mt-1 font-display text-3xl font-bold tracking-tight text-ink tabular-nums sm:text-4xl">
+            #{order.order_code}
           </h2>
           <p className="mt-2 text-sm font-medium text-ink">{statusHeadline}</p>
+          {order.fulfillment_label && (
+            <p className="mt-1 text-xs font-semibold text-gloria-700">
+              Fulfillment: {order.fulfillment_label}
+            </p>
+          )}
         </div>
 
-        {/* Status Stepper */}
         {isCancelled ? (
           <div className="mt-5 flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
             <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
             <div>
-              <p className="font-semibold">Order Cancelled</p>
+              <p className="font-semibold">Order Declined</p>
               <p className="mt-0.5 text-xs text-red-700">
                 {order.cancel_reason || 'The kitchen could not fulfill this order right now.'}
               </p>
@@ -105,17 +108,21 @@ export default function OrderTrackerModal({
                   <div
                     className={`flex h-10 w-10 items-center justify-center rounded-full border-2 transition ${
                       active
-                        ? 'border-maple-500 bg-maple-500 text-white shadow-md shadow-maple-500/25'
+                        ? 'border-gloria-500 bg-gloria-500 text-white shadow-md shadow-gloria-500/25'
                         : done
-                          ? 'border-pine-600 bg-pine-600 text-white'
+                          ? 'border-pine-500 bg-pine-500 text-white'
                           : 'border-stone-200 bg-stone-50 text-stone-400'
                     }`}
                   >
-                    <Icon className={`h-4 w-4 ${active && order.status === 'pending' ? 'animate-bounce' : ''}`} />
+                    <Icon
+                      className={`h-4 w-4 ${
+                        active && order.status === 'pending' ? 'animate-bounce' : ''
+                      }`}
+                    />
                   </div>
                   <span
                     className={`mt-1.5 text-[11px] font-semibold ${
-                      active ? 'text-maple-700' : done ? 'text-pine-700' : 'text-stone-400'
+                      active ? 'text-gloria-700' : done ? 'text-pine-700' : 'text-stone-400'
                     }`}
                   >
                     {step.label}
@@ -126,18 +133,17 @@ export default function OrderTrackerModal({
           </div>
         )}
 
-        {/* Order Metadata Pills */}
         <div className="mt-6 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <div className="flex items-center gap-2.5 rounded-xl bg-cream p-3">
             {order.order_type === 'dine_in' ? (
-              <UtensilsCrossed className="h-4 w-4 text-maple-600" />
+              <UtensilsCrossed className="h-4 w-4 text-gloria-600" />
             ) : (
-              <Package className="h-4 w-4 text-maple-600" />
+              <Package className="h-4 w-4 text-gloria-600" />
             )}
             <div>
               <p className="text-[11px] font-medium uppercase text-muted">Order Type</p>
               <p className="text-xs font-bold text-ink">
-                {formatOrderTypeLabel(order.order_type, order.table_number)}
+                {formatOrderTypeLabel(order.order_type, order.table_number, order.party_size)}
               </p>
             </div>
           </div>
@@ -151,34 +157,39 @@ export default function OrderTrackerModal({
             <div>
               <p className="text-[11px] font-medium uppercase text-muted">Payment</p>
               <p className="text-xs font-bold text-ink">
-                {formatPaymentMethodLabel(order.payment_method)}
+                {formatPaymentMethodLabel(order.payment_method, order.order_type)}
               </p>
             </div>
           </div>
         </div>
 
-        {/* Itemized Receipt */}
         <div className="mt-5 rounded-2xl border border-stone-200 p-4">
           <div className="flex items-center justify-between border-b border-stone-100 pb-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted">
-              Order Summary · {order.customer_name}
+              Order Items · {order.customer_name}
             </span>
             <span className="text-xs font-semibold text-pine-700">
               {order.payment_status === 'paid' ? 'Paid' : 'Pay at Counter'}
             </span>
           </div>
 
-          <ul className="mt-3 space-y-2 text-sm">
+          <ul className="mt-3 space-y-2.5 text-sm">
             {(order.items || []).map((line, i) => (
               <li key={i} className="flex justify-between gap-3">
                 <div>
-                  <span className="font-semibold text-ink">{line.quantity}×</span>{' '}
-                  <span className="text-ink">{line.name}</span>
+                  <span className="font-semibold text-ink">{line.quantity} ×</span>{' '}
+                  <span className="font-medium text-ink">{line.name}</span>
+                  {(line.addons || []).map((a, idx) => (
+                    <p key={idx} className="pl-5 text-xs text-muted">
+                      {a.group_name}: {a.name}
+                      {a.price_cents > 0 ? ` (+${formatCAD(a.price_cents)})` : ''}
+                    </p>
+                  ))}
                   {line.notes && (
-                    <p className="text-xs text-maple-700 italic">Note: {line.notes}</p>
+                    <p className="pl-5 text-xs italic text-gloria-700">Note: {line.notes}</p>
                   )}
                 </div>
-                <span className="shrink-0 tabular-nums font-medium text-ink">
+                <span className="shrink-0 tabular-nums font-semibold text-ink">
                   {formatCAD(line.line_total_cents)}
                 </span>
               </li>
@@ -193,11 +204,11 @@ export default function OrderTrackerModal({
 
           <div className="mt-3 space-y-1 border-t border-stone-100 pt-3 text-xs text-muted">
             <div className="flex justify-between">
-              <span>Subtotal</span>
+              <span>Sub-Total</span>
               <span className="tabular-nums">{formatCAD(order.subtotal_cents)}</span>
             </div>
             <div className="flex justify-between">
-              <span>{order.tax_label || 'HST (13%)'}</span>
+              <span>{order.tax_label || 'GST (5%)'}</span>
               <span className="tabular-nums">{formatCAD(order.tax_cents)}</span>
             </div>
             <div className="flex justify-between pt-1 text-sm font-bold text-ink">

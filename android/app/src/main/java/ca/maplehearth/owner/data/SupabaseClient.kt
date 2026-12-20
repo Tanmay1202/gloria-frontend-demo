@@ -1,7 +1,11 @@
 package ca.maplehearth.owner.data
 
 import ca.maplehearth.owner.BuildConfig
+import ca.maplehearth.owner.model.AddonGroupRow
+import ca.maplehearth.owner.model.AddonOptionRow
 import ca.maplehearth.owner.model.AuthSession
+import ca.maplehearth.owner.model.EndOfDayReport
+import ca.maplehearth.owner.model.MenuItemRow
 import ca.maplehearth.owner.model.RestaurantOrder
 import ca.maplehearth.owner.model.RestaurantSettings
 import kotlinx.coroutines.Dispatchers
@@ -111,7 +115,7 @@ object SupabaseClient {
     suspend fun fetchOrders(accessToken: String): List<RestaurantOrder> =
         withContext(Dispatchers.IO) {
             val req = Request.Builder()
-                .url("$baseUrl/rest/v1/orders?select=*&order=created_at.desc&limit=80")
+                .url("$baseUrl/rest/v1/orders?select=*&order=created_at.desc&limit=100")
                 .addHeader("apikey", anonKey)
                 .addHeader("Authorization", "Bearer $accessToken")
                 .get()
@@ -123,16 +127,18 @@ object SupabaseClient {
     suspend fun updateOrderStatus(
         accessToken: String,
         orderId: String,
-        newStatus: String,
+        newStatus: String? = null,
         estimatedMinutes: Int? = null,
         paymentStatus: String? = null,
-        cancelReason: String? = null
+        cancelReason: String? = null,
+        isPrinted: Boolean? = null
     ): RestaurantOrder = withContext(Dispatchers.IO) {
         val bodyJson = buildJsonObject {
-            put("status", newStatus)
+            if (newStatus != null) put("status", newStatus)
             if (estimatedMinutes != null) put("estimated_minutes", estimatedMinutes)
             if (paymentStatus != null) put("payment_status", paymentStatus)
             if (!cancelReason.isNullOrBlank()) put("cancel_reason", cancelReason.trim())
+            if (isPrinted != null) put("is_printed", isPrinted)
         }.toString()
 
         val req = Request.Builder()
@@ -146,6 +152,98 @@ object SupabaseClient {
 
         val updated = executeJson(req) { raw -> json.decodeFromString<List<RestaurantOrder>>(raw) }
         updated.firstOrNull() ?: throw SupabaseApiException(404, "Order update returned no row")
+    }
+
+    suspend fun fetchEndOfDayReport(accessToken: String, dateIso: String? = null): EndOfDayReport =
+        withContext(Dispatchers.IO) {
+            val bodyJson = buildJsonObject {
+                if (!dateIso.isNullOrBlank()) put("p_date", dateIso)
+            }.toString()
+
+            val req = Request.Builder()
+                .url("$baseUrl/rest/v1/rpc/get_end_of_day_report")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .addHeader("Content-Type", "application/json")
+                .post(bodyJson.toRequestBody(jsonMediaType))
+                .build()
+
+            executeJson(req) { raw -> json.decodeFromString<EndOfDayReport>(raw) }
+        }
+
+    suspend fun fetchMenuItems(accessToken: String): List<MenuItemRow> =
+        withContext(Dispatchers.IO) {
+            val req = Request.Builder()
+                .url("$baseUrl/rest/v1/menu_items?select=*&order=sort_order.asc")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .get()
+                .build()
+            executeJson(req) { raw -> json.decodeFromString<List<MenuItemRow>>(raw) }
+        }
+
+    suspend fun setMenuItemAvailable(accessToken: String, id: String, available: Boolean) {
+        withContext(Dispatchers.IO) {
+            val bodyJson = buildJsonObject { put("is_available", available) }.toString()
+            val req = Request.Builder()
+                .url("$baseUrl/rest/v1/menu_items?id=eq.$id")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .addHeader("Content-Type", "application/json")
+                .patch(bodyJson.toRequestBody(jsonMediaType))
+                .build()
+            executeJson(req) { Unit }
+        }
+    }
+
+    suspend fun fetchAddonGroups(accessToken: String): List<AddonGroupRow> =
+        withContext(Dispatchers.IO) {
+            val req = Request.Builder()
+                .url("$baseUrl/rest/v1/addon_groups?select=*&order=sort_order.asc")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .get()
+                .build()
+            executeJson(req) { raw -> json.decodeFromString<List<AddonGroupRow>>(raw) }
+        }
+
+    suspend fun fetchAddonOptions(accessToken: String): List<AddonOptionRow> =
+        withContext(Dispatchers.IO) {
+            val req = Request.Builder()
+                .url("$baseUrl/rest/v1/addon_options?select=*&order=sort_order.asc")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .get()
+                .build()
+            executeJson(req) { raw -> json.decodeFromString<List<AddonOptionRow>>(raw) }
+        }
+
+    suspend fun setAddonGroupAvailable(accessToken: String, id: String, available: Boolean) {
+        withContext(Dispatchers.IO) {
+            val bodyJson = buildJsonObject { put("is_available", available) }.toString()
+            val req = Request.Builder()
+                .url("$baseUrl/rest/v1/addon_groups?id=eq.$id")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .addHeader("Content-Type", "application/json")
+                .patch(bodyJson.toRequestBody(jsonMediaType))
+                .build()
+            executeJson(req) { Unit }
+        }
+    }
+
+    suspend fun setAddonOptionAvailable(accessToken: String, id: String, available: Boolean) {
+        withContext(Dispatchers.IO) {
+            val bodyJson = buildJsonObject { put("is_available", available) }.toString()
+            val req = Request.Builder()
+                .url("$baseUrl/rest/v1/addon_options?id=eq.$id")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .addHeader("Content-Type", "application/json")
+                .patch(bodyJson.toRequestBody(jsonMediaType))
+                .build()
+            executeJson(req) { Unit }
+        }
     }
 
     private inline fun <T> executeJson(request: Request, parse: (String) -> T): T {
