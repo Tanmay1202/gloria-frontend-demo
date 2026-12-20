@@ -8,7 +8,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { supabase } from './lib/supabase';
+import { supabase, isSupabaseConfigured } from './lib/supabase';
 import { calculateTaxCents, formatCAD } from './lib/format';
 import MenuSection from './components/MenuSection';
 import OrderPanel from './components/OrderPanel';
@@ -54,6 +54,10 @@ export default function App() {
 
   // Load settings & menu + subscribe to live restaurant_settings changes
   useEffect(() => {
+    if (!supabase) {
+      setLoading(false);
+      return;
+    }
     let mounted = true;
 
     async function loadInitial() {
@@ -93,7 +97,7 @@ export default function App() {
 
   // Poll live status of tracked order while modal is open or active order isn't terminal
   const fetchTrackedOrder = async (creds) => {
-    if (!creds?.order_code || !creds?.tracking_token) return;
+    if (!supabase || !creds?.order_code || !creds?.tracking_token) return;
     setRefreshingOrder(true);
     const { data, error } = await supabase.rpc('get_order_status', {
       p_order_code: creds.order_code,
@@ -196,7 +200,7 @@ export default function App() {
   const handleSubmitOrder = async (e) => {
     e.preventDefault();
     setErrorMessage('');
-    if (cartItems.length === 0) return;
+    if (!supabase || cartItems.length === 0) return;
 
     setSubmitting(true);
     try {
@@ -336,7 +340,16 @@ export default function App() {
 
       {/* Main Content: Menu + Sticky Order Panel */}
       <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
-        {loading ? (
+        {!isSupabaseConfigured ? (
+          <div className="mx-auto max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-950">
+            <h3 className="font-display text-lg font-bold">Supabase Environment Variables Missing</h3>
+            <p className="mt-2 leading-relaxed">
+              Add <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-xs">VITE_SUPABASE_URL</code> and{' '}
+              <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-xs">VITE_SUPABASE_ANON_KEY</code> in{' '}
+              <strong>Vercel Project Settings &rarr; Environment Variables</strong>, then trigger a redeploy.
+            </p>
+          </div>
+        ) : loading ? (
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-8">
               {[1, 2, 3, 4].map((i) => (
