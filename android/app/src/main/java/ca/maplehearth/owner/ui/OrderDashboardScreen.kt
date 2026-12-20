@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DoneAll
@@ -30,7 +31,6 @@ import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
-import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.TableRestaurant
@@ -53,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -78,30 +77,50 @@ fun OrderDashboardScreen(
     onCompleteOrder: (orderId: String) -> Unit,
     onDeclineOrder: (orderId: String, reason: String) -> Unit,
     onMarkPrinted: (orderId: String) -> Unit,
+    onPrintBluetoothOrder: (RestaurantOrder, (Result<Unit>) -> Unit) -> Unit,
+    onPrintBluetoothTest: ((Result<Unit>) -> Unit) -> Unit,
     onMuteRinging: () -> Unit,
     onTestRing: () -> Unit,
     onToggleAcceptingOrders: (Boolean) -> Unit,
     onToggleBuiltInBell: (Boolean) -> Unit,
     onToggleAutoRedirect: (Boolean) -> Unit,
-    onSelectPrinter: (String) -> Unit,
+    onToggleAutoPrintOnAccept: (Boolean) -> Unit,
+    onSelectPrinter: (label: String, macAddress: String?) -> Unit,
     onLoadEndOfDay: (String?) -> Unit,
     onLoadMenuAndAddons: () -> Unit,
     onToggleMenuItem: (MenuItemRow) -> Unit,
+    onSaveMenuItem: (id: String?, category: String, name: String, desc: String, priceCents: Int, groupIds: List<String>) -> Unit,
+    onDeleteMenuItem: (String) -> Unit,
     onToggleAddonGroup: (AddonGroupRow) -> Unit,
+    onCreateAddonGroup: (name: String, type: String) -> Unit,
+    onDeleteAddonGroup: (String) -> Unit,
     onToggleAddonOption: (AddonOptionRow) -> Unit,
+    onCreateAddonOption: (groupId: String, name: String, priceCents: Int) -> Unit,
+    onDeleteAddonOption: (String) -> Unit,
     onRefreshNow: () -> Unit,
     onDismissError: () -> Unit,
     onSignOut: () -> Unit
 ) {
     val context = LocalContext.current
-    var bottomNavIndex by remember { mutableIntStateOf(0) } // 0 = Orders, 1 = Settings
+    var bottomNavIndex by remember { mutableIntStateOf(0) }
     var settingsSubRoute by remember { mutableStateOf(SettingsSubRoute.HUB) }
     var selectedTab by remember { mutableStateOf(GloriaOrderTab.ALL) }
     var openedOrderId by remember { mutableStateOf<String?>(null) }
     var lastAutoOpenedPendingId by remember { mutableStateOf<String?>(null) }
     var showOverflowMenu by remember { mutableStateOf(false) }
 
-    // Auto-open incoming order detail screen when a new pending order starts ringing
+    fun triggerPrintForOrder(order: RestaurantOrder) {
+        if (state.selectedPrinterAddress != null) {
+            onPrintBluetoothOrder(order) { }
+        } else {
+            val act = context as? Activity
+            if (act != null) {
+                ReceiptPrinter.printOrder(act, order, state.settings)
+                if (!order.isPrinted) onMarkPrinted(order.id)
+            }
+        }
+    }
+
     val newestPending = remember(state.orders) {
         state.orders.firstOrNull { it.status == "pending" }
     }
@@ -126,6 +145,9 @@ fun OrderDashboardScreen(
             onBack = { openedOrderId = null },
             onAccept = { mins ->
                 onAcceptOrder(openedOrder.id, mins)
+                if (state.autoPrintOnAccept) {
+                    triggerPrintForOrder(openedOrder)
+                }
                 if (state.autoRedirectToAll) {
                     selectedTab = GloriaOrderTab.ALL
                     openedOrderId = null
@@ -140,13 +162,7 @@ fun OrderDashboardScreen(
                 onCompleteOrder(openedOrder.id)
                 openedOrderId = null
             },
-            onPrint = {
-                val act = context as? Activity
-                if (act != null) {
-                    ReceiptPrinter.printOrder(act, openedOrder, state.settings)
-                    if (!openedOrder.isPrinted) onMarkPrinted(openedOrder.id)
-                }
-            },
+            onPrint = { triggerPrintForOrder(openedOrder) },
             onMuteRing = onMuteRinging
         )
         return
@@ -161,10 +177,18 @@ fun OrderDashboardScreen(
             onLoadEndOfDay = onLoadEndOfDay,
             onLoadMenuAndAddons = onLoadMenuAndAddons,
             onToggleMenuItem = onToggleMenuItem,
+            onSaveMenuItem = onSaveMenuItem,
+            onDeleteMenuItem = onDeleteMenuItem,
             onToggleAddonGroup = onToggleAddonGroup,
+            onCreateAddonGroup = onCreateAddonGroup,
+            onDeleteAddonGroup = onDeleteAddonGroup,
             onToggleAddonOption = onToggleAddonOption,
+            onCreateAddonOption = onCreateAddonOption,
+            onDeleteAddonOption = onDeleteAddonOption,
             onToggleAutoRedirect = onToggleAutoRedirect,
+            onToggleAutoPrintOnAccept = onToggleAutoPrintOnAccept,
             onSelectPrinter = onSelectPrinter,
+            onTestBluetoothPrint = onPrintBluetoothTest,
             onTestRing = onTestRing,
             onToggleBuiltInBell = onToggleBuiltInBell,
             onSignOut = onSignOut
@@ -172,7 +196,6 @@ fun OrderDashboardScreen(
         return
     }
 
-    // Live countdown ticker for order list rows
     var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(state.orders) {
         while (state.orders.any { it.status == "pending" }) {
@@ -218,7 +241,7 @@ fun OrderDashboardScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.ReceiptLong,
+                                imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
                                 contentDescription = "Orders",
                                 tint = if (bottomNavIndex == 0) AppColors.GloriaOrange else AppColors.Muted.copy(alpha = 0.6f),
                                 modifier = Modifier.size(26.dp)
@@ -260,17 +283,24 @@ fun OrderDashboardScreen(
                     onLoadEndOfDay = onLoadEndOfDay,
                     onLoadMenuAndAddons = onLoadMenuAndAddons,
                     onToggleMenuItem = onToggleMenuItem,
+                    onSaveMenuItem = onSaveMenuItem,
+                    onDeleteMenuItem = onDeleteMenuItem,
                     onToggleAddonGroup = onToggleAddonGroup,
+                    onCreateAddonGroup = onCreateAddonGroup,
+                    onDeleteAddonGroup = onDeleteAddonGroup,
                     onToggleAddonOption = onToggleAddonOption,
+                    onCreateAddonOption = onCreateAddonOption,
+                    onDeleteAddonOption = onDeleteAddonOption,
                     onToggleAutoRedirect = onToggleAutoRedirect,
+                    onToggleAutoPrintOnAccept = onToggleAutoPrintOnAccept,
                     onSelectPrinter = onSelectPrinter,
+                    onTestBluetoothPrint = onPrintBluetoothTest,
                     onTestRing = onTestRing,
                     onToggleBuiltInBell = onToggleBuiltInBell,
                     onSignOut = onSignOut
                 )
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // GloriaFood Orders Header ("Orders" + Connection Dot + 3-dots)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -343,7 +373,6 @@ fun OrderDashboardScreen(
                         }
                     }
 
-                    // 3 GloriaFood Tabs with #F58220 Orange Underline: All | In progress | Ready
                     Row(modifier = Modifier.fillMaxWidth()) {
                         GloriaOrderTab.entries.forEach { tab ->
                             val selected = selectedTab == tab
@@ -370,7 +399,6 @@ fun OrderDashboardScreen(
                         }
                     }
 
-                    // Ringing Banner if unmuted pending orders exist
                     AnimatedVisibility(visible = state.isRinging) {
                         Surface(
                             color = AppColors.GloriaOrangeSoft,
@@ -455,9 +483,7 @@ fun OrderDashboardScreen(
                     } else {
                         LazyColumn(modifier = Modifier.fillMaxSize()) {
                             if (todayOrders.isNotEmpty()) {
-                                item {
-                                    SectionHeader("TODAY")
-                                }
+                                item { SectionHeader("TODAY") }
                                 items(todayOrders, key = { it.id }) { order ->
                                     GloriaOrderRow(
                                         order = order,
@@ -467,9 +493,7 @@ fun OrderDashboardScreen(
                                 }
                             }
                             if (earlierOrders.isNotEmpty()) {
-                                item {
-                                    SectionHeader("EARLIER")
-                                }
+                                item { SectionHeader("EARLIER") }
                                 items(earlierOrders, key = { it.id }) { order ->
                                     GloriaOrderRow(
                                         order = order,
@@ -519,7 +543,6 @@ private fun GloriaOrderRow(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Circular Order Type Icon + countdown badge
             Box(contentAlignment = Alignment.BottomCenter) {
                 Box(
                     modifier = Modifier

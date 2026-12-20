@@ -11,6 +11,7 @@ import ca.maplehearth.owner.BuildConfig
 import ca.maplehearth.owner.MainActivity
 import ca.maplehearth.owner.R
 import ca.maplehearth.owner.audio.OrderAlarmManager
+import ca.maplehearth.owner.audio.ReceiptPrinter
 import ca.maplehearth.owner.data.SessionStore
 import ca.maplehearth.owner.data.SupabaseApiException
 import ca.maplehearth.owner.data.SupabaseClient
@@ -47,7 +48,9 @@ data class OrderUiState(
     val mutedPendingIds: Set<String> = emptySet(),
     val useBuiltInBell: Boolean = false,
     val autoRedirectToAll: Boolean = true,
-    val savedPrinterLabel: String = "System / Bluetooth Printer",
+    val autoPrintOnAccept: Boolean = false,
+    val selectedPrinterAddress: String? = null,
+    val savedPrinterLabel: String = "Android System Print / Save PDF",
     val actionInFlightIds: Set<String> = emptySet(),
     val errorBanner: String? = null,
     val signInError: String? = null
@@ -84,6 +87,8 @@ object OrderHub {
             it.copy(
                 useBuiltInBell = sessionStore.useCounterBellSound,
                 autoRedirectToAll = sessionStore.autoRedirectToAll,
+                autoPrintOnAccept = sessionStore.autoPrintOnAccept,
+                selectedPrinterAddress = sessionStore.selectedPrinterAddress,
                 savedPrinterLabel = sessionStore.savedPrinterLabel,
                 userEmail = sessionStore.userEmail,
                 isSignedIn = sessionStore.hasValidOrRefreshableSession()
@@ -164,6 +169,8 @@ object OrderHub {
                 connectionState = ConnectionState.SIGNED_OUT,
                 useBuiltInBell = sessionStore.useCounterBellSound,
                 autoRedirectToAll = sessionStore.autoRedirectToAll,
+                autoPrintOnAccept = sessionStore.autoPrintOnAccept,
+                selectedPrinterAddress = sessionStore.selectedPrinterAddress,
                 savedPrinterLabel = sessionStore.savedPrinterLabel
             )
         }
@@ -286,6 +293,95 @@ object OrderHub {
         }
     }
 
+    fun saveMenuItem(
+        id: String?,
+        category: String,
+        name: String,
+        description: String,
+        priceCents: Int,
+        addonGroupIds: List<String>
+    ) {
+        scope.launch {
+            val token = ensureFreshAccessToken() ?: return@launch
+            try {
+                if (id == null) {
+                    val nextOrder = (_uiState.value.menuItems.maxOfOrNull { it.sortOrder } ?: 0) + 10
+                    SupabaseClient.createMenuItem(token, category, name, description, priceCents, addonGroupIds, nextOrder)
+                } else {
+                    SupabaseClient.updateMenuItem(token, id, category, name, description, priceCents, addonGroupIds)
+                }
+                loadMenuAndAddons()
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorBanner = "Could not save menu item: ${e.message}") }
+            }
+        }
+    }
+
+    fun deleteMenuItem(id: String) {
+        scope.launch {
+            val token = ensureFreshAccessToken() ?: return@launch
+            _uiState.update { prev ->
+                prev.copy(menuItems = prev.menuItems.filterNot { it.id == id })
+            }
+            try {
+                SupabaseClient.deleteMenuItem(token, id)
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorBanner = "Could not delete menu item: ${e.message}") }
+                loadMenuAndAddons()
+            }
+        }
+    }
+
+    fun createAddonGroup(name: String, selectionType: String) {
+        scope.launch {
+            val token = ensureFreshAccessToken() ?: return@launch
+            try {
+                val nextOrder = (_uiState.value.addonGroups.maxOfOrNull { it.sortOrder } ?: 0) + 10
+                SupabaseClient.createAddonGroup(token, name, selectionType, nextOrder)
+                loadMenuAndAddons()
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorBanner = "Could not create group: ${e.message}") }
+            }
+        }
+    }
+
+    fun deleteAddonGroup(id: String) {
+        scope.launch {
+            val token = ensureFreshAccessToken() ?: return@launch
+            try {
+                SupabaseClient.deleteAddonGroup(token, id)
+                loadMenuAndAddons()
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorBanner = "Could not delete group: ${e.message}") }
+            }
+        }
+    }
+
+    fun createAddonOption(groupId: String, name: String, priceCents: Int) {
+        scope.launch {
+            val token = ensureFreshAccessToken() ?: return@launch
+            try {
+                val nextOrder = (_uiState.value.addonOptions.filter { it.groupId == groupId }.maxOfOrNull { it.sortOrder } ?: 0) + 10
+                SupabaseClient.createAddonOption(token, groupId, name, priceCents, nextOrder)
+                loadMenuAndAddons()
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorBanner = "Could not add option: ${e.message}") }
+            }
+        }
+    }
+
+    fun deleteAddonOption(id: String) {
+        scope.launch {
+            val token = ensureFreshAccessToken() ?: return@launch
+            try {
+                SupabaseClient.deleteAddonOption(token, id)
+                loadMenuAndAddons()
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorBanner = "Could not delete option: ${e.message}") }
+            }
+        }
+    }
+
     fun loadEndOfDayReport(dateIso: String? = null) {
         scope.launch {
             val token = ensureFreshAccessToken() ?: return@launch
@@ -370,9 +466,42 @@ object OrderHub {
         _uiState.update { it.copy(autoRedirectToAll = enabled) }
     }
 
-    fun setSavedPrinterLabel(label: String) {
+    fun setAutoPrintOnAccept(enabled: Boolean) {
+        sessionStore.autoPrintOnAccept = enabled
+        _uiState.update { it.copy(autoPrintOnAccept = enabled) }
+    }
+
+    fun setPrinter(label: String, macAddress: String?) {
         sessionStore.savedPrinterLabel = label
-        _uiState.update { it.copy(savedPrinterLabel = label) }
+        sessionStore.selectedPrinterAddress = macAddress
+        _uiState.update {
+            it.copy(savedPrinterLabel = label, selectedPrinterAddress = macAddress)
+        }
+    }
+
+    fun printViaBluetoothOrder(order: RestaurantOrder, onResult: (Result<Unit>) -> Unit) {
+        val mac = _uiState.value.selectedPrinterAddress ?: return
+        scope.launch {
+            val bytes = ReceiptPrinter.buildOrderEscPosBytes(order, _uiState.value.settings)
+            val res = ReceiptPrinter.printBluetoothEscPos(appContext, mac, bytes)
+            if (res.isSuccess && !order.isPrinted) {
+                markOrderPrinted(order.id)
+            } else if (res.isFailure) {
+                _uiState.update {
+                    it.copy(errorBanner = "Printer failed: ${res.exceptionOrNull()?.message}")
+                }
+            }
+            onResult(res)
+        }
+    }
+
+    fun printViaBluetoothTest(onResult: (Result<Unit>) -> Unit) {
+        val mac = _uiState.value.selectedPrinterAddress ?: return
+        scope.launch {
+            val bytes = ReceiptPrinter.buildTestEscPosBytes(_uiState.value.settings)
+            val res = ReceiptPrinter.printBluetoothEscPos(appContext, mac, bytes)
+            onResult(res)
+        }
     }
 
     fun toggleAcceptingOrders(accepting: Boolean) {

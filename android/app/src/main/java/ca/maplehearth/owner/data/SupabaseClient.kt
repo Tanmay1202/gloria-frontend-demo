@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -196,6 +197,76 @@ object SupabaseClient {
         }
     }
 
+    suspend fun createMenuItem(
+        accessToken: String,
+        category: String,
+        name: String,
+        description: String,
+        priceCents: Int,
+        addonGroupIds: List<String>,
+        sortOrder: Int
+    ) {
+        withContext(Dispatchers.IO) {
+            val bodyJson = buildJsonObject {
+                put("category", category.trim())
+                put("name", name.trim())
+                put("description", description.trim())
+                put("price_cents", priceCents)
+                put("is_available", true)
+                put("sort_order", sortOrder)
+                put("addon_group_ids", buildJsonArray { addonGroupIds.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+            }.toString()
+            val req = Request.Builder()
+                .url("$baseUrl/rest/v1/menu_items")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .addHeader("Content-Type", "application/json")
+                .post(bodyJson.toRequestBody(jsonMediaType))
+                .build()
+            executeJson(req) { Unit }
+        }
+    }
+
+    suspend fun updateMenuItem(
+        accessToken: String,
+        id: String,
+        category: String,
+        name: String,
+        description: String,
+        priceCents: Int,
+        addonGroupIds: List<String>
+    ) {
+        withContext(Dispatchers.IO) {
+            val bodyJson = buildJsonObject {
+                put("category", category.trim())
+                put("name", name.trim())
+                put("description", description.trim())
+                put("price_cents", priceCents)
+                put("addon_group_ids", buildJsonArray { addonGroupIds.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+            }.toString()
+            val req = Request.Builder()
+                .url("$baseUrl/rest/v1/menu_items?id=eq.$id")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .addHeader("Content-Type", "application/json")
+                .patch(bodyJson.toRequestBody(jsonMediaType))
+                .build()
+            executeJson(req) { Unit }
+        }
+    }
+
+    suspend fun deleteMenuItem(accessToken: String, id: String) {
+        withContext(Dispatchers.IO) {
+            val req = Request.Builder()
+                .url("$baseUrl/rest/v1/menu_items?id=eq.$id")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .delete()
+                .build()
+            executeJson(req) { Unit }
+        }
+    }
+
     suspend fun fetchAddonGroups(accessToken: String): List<AddonGroupRow> =
         withContext(Dispatchers.IO) {
             val req = Request.Builder()
@@ -241,6 +312,69 @@ object SupabaseClient {
                 .addHeader("Authorization", "Bearer $accessToken")
                 .addHeader("Content-Type", "application/json")
                 .patch(bodyJson.toRequestBody(jsonMediaType))
+                .build()
+            executeJson(req) { Unit }
+        }
+    }
+
+    suspend fun createAddonGroup(accessToken: String, name: String, selectionType: String, sortOrder: Int) {
+        withContext(Dispatchers.IO) {
+            val bodyJson = buildJsonObject {
+                put("name", name.trim())
+                put("selection_type", selectionType)
+                put("is_available", true)
+                put("sort_order", sortOrder)
+            }.toString()
+            val req = Request.Builder()
+                .url("$baseUrl/rest/v1/addon_groups")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .addHeader("Content-Type", "application/json")
+                .post(bodyJson.toRequestBody(jsonMediaType))
+                .build()
+            executeJson(req) { Unit }
+        }
+    }
+
+    suspend fun deleteAddonGroup(accessToken: String, id: String) {
+        withContext(Dispatchers.IO) {
+            val req = Request.Builder()
+                .url("$baseUrl/rest/v1/addon_groups?id=eq.$id")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .delete()
+                .build()
+            executeJson(req) { Unit }
+        }
+    }
+
+    suspend fun createAddonOption(accessToken: String, groupId: String, name: String, priceCents: Int, sortOrder: Int) {
+        withContext(Dispatchers.IO) {
+            val bodyJson = buildJsonObject {
+                put("group_id", groupId)
+                put("name", name.trim())
+                put("price_cents", priceCents)
+                put("is_available", true)
+                put("sort_order", sortOrder)
+            }.toString()
+            val req = Request.Builder()
+                .url("$baseUrl/rest/v1/addon_options")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .addHeader("Content-Type", "application/json")
+                .post(bodyJson.toRequestBody(jsonMediaType))
+                .build()
+            executeJson(req) { Unit }
+        }
+    }
+
+    suspend fun deleteAddonOption(accessToken: String, id: String) {
+        withContext(Dispatchers.IO) {
+            val req = Request.Builder()
+                .url("$baseUrl/rest/v1/addon_options?id=eq.$id")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .delete()
                 .build()
             executeJson(req) { Unit }
         }

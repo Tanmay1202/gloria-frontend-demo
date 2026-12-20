@@ -65,26 +65,47 @@ export default function ItemCustomizeModal({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/55 p-0 backdrop-blur-sm sm:items-center sm:p-4">
-      <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+      <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-cocoa-700 bg-cocoa-900 text-cream shadow-2xl sm:rounded-3xl">
+        {/* Dish Banner if photo exists */}
+        {item.image_url && (
+          <div className="relative h-44 w-full shrink-0 overflow-hidden bg-cocoa-950">
+            <img
+              src={item.image_url}
+              alt={item.name}
+              className="h-full w-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-cocoa-900 via-cocoa-900/20 to-transparent" />
+            <button
+              type="button"
+              onClick={onClose}
+              className="absolute right-3 top-3 rounded-full bg-cocoa-950/80 p-2 text-cream hover:bg-cocoa-950"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        )}
+
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-stone-100 px-6 py-4">
+        <div className="flex items-start justify-between border-b border-cocoa-700 px-6 py-4">
           <div>
-            <h3 className="font-display text-xl font-bold text-ink">{item.name}</h3>
-            <p className="mt-0.5 text-sm font-semibold text-gloria-600 tabular-nums">
+            <h3 className="font-display text-xl font-bold text-cream">{item.name}</h3>
+            <p className="mt-0.5 text-sm font-bold text-amberbavaria-400 tabular-nums">
               {formatCAD(item.price_cents)} base
             </p>
             {item.description && (
-              <p className="mt-1 text-xs text-muted">{item.description}</p>
+              <p className="mt-1 text-xs leading-relaxed text-almond">{item.description}</p>
             )}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full p-2 text-muted hover:bg-stone-100 hover:text-ink"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          {!item.image_url && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-full p-2 text-almond hover:bg-cocoa-800 hover:text-cream"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          )}
         </div>
 
         {/* Add-on Groups */}
@@ -97,8 +118,8 @@ export default function ItemCustomizeModal({
             return (
               <div key={group.id} className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-bold text-ink">{group.name}</h4>
-                  <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-semibold text-muted">
+                  <h4 className="text-sm font-bold text-cream">{group.name}</h4>
+                  <span className="rounded-full border border-cocoa-700 bg-cocoa-950 px-2.5 py-0.5 text-[11px] font-semibold text-almond">
                     {group.selection_type === 'single'
                       ? group.is_required
                         ? 'Choose 1 (Required)'
@@ -119,8 +140,8 @@ export default function ItemCustomizeModal({
                         onClick={() => toggleOption(group, opt.id)}
                         className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-sm transition ${
                           checked
-                            ? 'border-gloria-500 bg-gloria-50/70 text-ink ring-1 ring-gloria-500/30'
-                            : 'border-stone-200 bg-white text-ink hover:border-stone-300'
+                            ? 'border-amberbavaria-500 bg-amberbavaria-500/15 text-cream'
+                            : 'border-cocoa-700 bg-cocoa-950/60 text-almond hover:border-cocoa-600 hover:text-cream'
                         }`}
                       >
                         <span className="flex items-center gap-2.5">
@@ -129,15 +150,15 @@ export default function ItemCustomizeModal({
                               group.selection_type === 'single' ? 'rounded-full' : 'rounded-md'
                             } ${
                               checked
-                                ? 'border-gloria-500 bg-gloria-500 text-white'
-                                : 'border-stone-300 bg-white'
+                                ? 'border-amberbavaria-500 bg-amberbavaria-500 text-cocoa-950'
+                                : 'border-cocoa-600 bg-cocoa-900'
                             }`}
                           >
                             {checked && <Check className="h-3 w-3 stroke-[3]" />}
                           </span>
                           <span className="font-medium">{opt.name}</span>
                         </span>
-                        <span className="text-xs font-semibold tabular-nums text-muted">
+                        <span className="text-xs font-semibold tabular-nums text-amberbavaria-400">
                           {opt.price_cents > 0 ? `+${formatCAD(opt.price_cents)}` : 'Included'}
                         </span>
                       </button>
@@ -149,7 +170,7 @@ export default function ItemCustomizeModal({
           })}
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-muted">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-almond">
               Special Kitchen Note (Optional)
             </label>
             <input
@@ -157,29 +178,29 @@ export default function ItemCustomizeModal({
               maxLength={140}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. Sauce on the side, extra crispy"
-              className="mt-1.5 w-full rounded-xl border border-stone-200 bg-cream/50 px-3 py-2 text-sm text-ink placeholder:text-stone-400 focus:border-gloria-500 focus:bg-white focus:outline-none"
+              placeholder="e.g. Gravy on the side, extra crispy"
+              className="mt-1.5 w-full rounded-xl border border-cocoa-700 bg-cocoa-950 px-3 py-2 text-sm text-cream placeholder:text-almond/45 focus:border-amberbavaria-500 focus:outline-none"
             />
           </div>
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between gap-4 border-t border-stone-100 bg-stone-50/70 px-6 py-4">
-          <div className="inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-white p-1">
+        <div className="flex items-center justify-between gap-4 border-t border-cocoa-700 bg-cocoa-950 px-6 py-4">
+          <div className="inline-flex items-center gap-2 rounded-xl border border-cocoa-700 bg-cocoa-900 p-1">
             <button
               type="button"
               onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-ink hover:bg-stone-100"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-cream hover:bg-cocoa-800"
             >
               <Minus className="h-4 w-4" />
             </button>
-            <span className="min-w-[24px] text-center text-sm font-bold tabular-nums">
+            <span className="min-w-[24px] text-center text-sm font-bold tabular-nums text-cream">
               {quantity}
             </span>
             <button
               type="button"
               onClick={() => setQuantity((q) => Math.min(50, q + 1))}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-ink hover:bg-stone-100"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-cream hover:bg-cocoa-800"
             >
               <Plus className="h-4 w-4" />
             </button>
@@ -196,7 +217,7 @@ export default function ItemCustomizeModal({
                 addons: selectedOptions,
               })
             }
-            className="flex-1 rounded-xl bg-gloria-500 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-gloria-600 disabled:bg-stone-300"
+            className="flex-1 rounded-xl bg-amberbavaria-500 px-5 py-3 text-sm font-bold text-cocoa-950 shadow-sm transition hover:bg-amberbavaria-400 disabled:bg-cocoa-700 disabled:text-almond"
           >
             Add to Order · {formatCAD(lineTotalCents)}
           </button>

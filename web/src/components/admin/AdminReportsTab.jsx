@@ -12,8 +12,23 @@ import {
 import { supabase } from '../../lib/supabase';
 import { downloadCsv, formatCAD, formatPlainAmount } from '../../lib/format';
 
+function getRestaurantTodayIso(tz = 'America/Vancouver') {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
 export default function AdminReportsTab({ orders, settings }) {
-  const [eodDate, setEodDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [eodDate, setEodDate] = useState(() =>
+    getRestaurantTodayIso(settings?.timezone || 'America/Vancouver')
+  );
   const [eod, setEod] = useState(null);
   const [days, setDays] = useState(30);
   const [analytics, setAnalytics] = useState(null);

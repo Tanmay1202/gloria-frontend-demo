@@ -3,11 +3,25 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        display: ['Fraunces', 'Georgia', 'serif'],
+        sans: ['Plus Jakarta Sans', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['Playfair Display', 'Georgia', 'serif'],
       },
       colors: {
-        cream: '#FAF7F2',
+        cocoa: {
+          950: '#120C09',
+          900: '#1C130E',
+          800: '#251913',
+          700: '#36261E',
+          600: '#4A352A',
+        },
+        amberbavaria: {
+          400: '#E8A83E',
+          500: '#DB9423',
+          600: '#BF7B14',
+        },
+        cream: '#F6EFE6',
+        almond: '#C5B5A5',
+        crimson: '#D93636',
         surface: '#FFFFFF',
         ink: '#17201C',
         muted: '#5D6661',
@@ -17,13 +31,6 @@ export default {
           500: '#F58220',
           600: '#DF6E0E',
           700: '#B85607',
-        },
-        maple: {
-          50: '#FDF3EF',
-          100: '#FBE3DA',
-          500: '#C44D27',
-          600: '#A93E1C',
-          700: '#8A3014',
         },
         pine: {
           50: '#ECF8EE',

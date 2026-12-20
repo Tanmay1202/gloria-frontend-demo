@@ -55,17 +55,30 @@ class MainActivity : ComponentActivity() {
                         onCompleteOrder = { id -> OrderHub.completeOrder(id, markPaid = true) },
                         onDeclineOrder = { id, reason -> OrderHub.declineOrder(id, reason) },
                         onMarkPrinted = { id -> OrderHub.markOrderPrinted(id) },
+                        onPrintBluetoothOrder = { order, cb -> OrderHub.printViaBluetoothOrder(order, cb) },
+                        onPrintBluetoothTest = { cb -> OrderHub.printViaBluetoothTest(cb) },
                         onMuteRinging = { OrderHub.muteCurrentRinging() },
                         onTestRing = { OrderHub.testRing() },
                         onToggleAcceptingOrders = { accepting -> OrderHub.toggleAcceptingOrders(accepting) },
                         onToggleBuiltInBell = { enabled -> OrderHub.setUseBuiltInBell(enabled) },
                         onToggleAutoRedirect = { enabled -> OrderHub.setAutoRedirectToAll(enabled) },
-                        onSelectPrinter = { label -> OrderHub.setSavedPrinterLabel(label) },
+                        onToggleAutoPrintOnAccept = { enabled -> OrderHub.setAutoPrintOnAccept(enabled) },
+                        onSelectPrinter = { label, mac -> OrderHub.setPrinter(label, mac) },
                         onLoadEndOfDay = { dateIso -> OrderHub.loadEndOfDayReport(dateIso) },
                         onLoadMenuAndAddons = { OrderHub.loadMenuAndAddons() },
                         onToggleMenuItem = { item -> OrderHub.toggleMenuItemAvailable(item) },
+                        onSaveMenuItem = { id, cat, name, desc, priceCents, groupIds ->
+                            OrderHub.saveMenuItem(id, cat, name, desc, priceCents, groupIds)
+                        },
+                        onDeleteMenuItem = { id -> OrderHub.deleteMenuItem(id) },
                         onToggleAddonGroup = { group -> OrderHub.toggleAddonGroupAvailable(group) },
+                        onCreateAddonGroup = { name, type -> OrderHub.createAddonGroup(name, type) },
+                        onDeleteAddonGroup = { id -> OrderHub.deleteAddonGroup(id) },
                         onToggleAddonOption = { opt -> OrderHub.toggleAddonOptionAvailable(opt) },
+                        onCreateAddonOption = { gid, name, priceCents ->
+                            OrderHub.createAddonOption(gid, name, priceCents)
+                        },
+                        onDeleteAddonOption = { id -> OrderHub.deleteAddonOption(id) },
                         onRefreshNow = { OrderHub.syncNow() },
                         onDismissError = { OrderHub.clearErrorBanner() },
                         onSignOut = { OrderHub.signOut() }

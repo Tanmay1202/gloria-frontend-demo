@@ -7,3 +7,14 @@
     scroll-behavior: smooth;
   }
 }
+
+/* Subtle Bavarian lozenge (Rauten) hairline divider accent */
+.bavarian-divider {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(219, 148, 35, 0.22) 0px,
+    rgba(219, 148, 35, 0.22) 6px,
+    rgba(59, 130, 246, 0.14) 6px,
+    rgba(59, 130, 246, 0.14) 12px
+  );
+}

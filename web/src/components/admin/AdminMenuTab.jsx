@@ -63,6 +63,7 @@ export default function AdminMenuTab({
       dietary_tags: form.dietaryTags,
       is_available: form.isAvailable,
       addon_group_ids: form.addonGroupIds,
+      image_url: form.imageUrl?.trim() || null,
       sort_order: Number(form.sortOrder) || 100,
     };
 
@@ -124,6 +125,12 @@ export default function AdminMenuTab({
     await onReloadMenu();
   };
 
+  const deleteAddonGroup = async (group) => {
+    if (!window.confirm(`Delete add-on group "${group.name}" and its options?`)) return;
+    await supabase.from('addon_groups').delete().eq('id', group.id);
+    await onReloadMenu();
+  };
+
   return (
     <div className="space-y-5">
       {/* Sub-navigation */}
@@ -162,6 +169,7 @@ export default function AdminMenuTab({
                 dietaryTags: [],
                 isAvailable: true,
                 addonGroupIds: [],
+                imageUrl: '',
                 sortOrder: (menuItems.length + 1) * 10,
               })
             }
@@ -199,21 +207,30 @@ export default function AdminMenuTab({
                   key={item.id}
                   className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 hover:bg-stone-50/50"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded bg-stone-100 px-2 py-0.5 text-[10px] font-bold uppercase text-stone-600">
-                        {item.category}
-                      </span>
-                      <h4 className="font-semibold text-ink">{item.name}</h4>
-                      {!item.is_available && (
-                        <span className="rounded bg-red-50 px-2 py-0.5 text-[10px] font-bold uppercase text-red-600">
-                          Out of stock
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    {item.image_url && (
+                      <img
+                        src={item.image_url}
+                        alt={item.name}
+                        className="h-12 w-16 shrink-0 rounded-lg object-cover border border-stone-200"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded bg-stone-100 px-2 py-0.5 text-[10px] font-bold uppercase text-stone-600">
+                          {item.category}
                         </span>
+                        <h4 className="font-semibold text-ink">{item.name}</h4>
+                        {!item.is_available && (
+                          <span className="rounded bg-red-50 px-2 py-0.5 text-[10px] font-bold uppercase text-red-600">
+                            Out of stock
+                          </span>
+                        )}
+                      </div>
+                      {item.description && (
+                        <p className="mt-1 text-xs text-muted line-clamp-1">{item.description}</p>
                       )}
                     </div>
-                    {item.description && (
-                      <p className="mt-1 text-xs text-muted line-clamp-1">{item.description}</p>
-                    )}
                   </div>
 
                   <div className="flex items-center gap-4">
@@ -243,6 +260,7 @@ export default function AdminMenuTab({
                           dietaryTags: item.dietary_tags || [],
                           isAvailable: item.is_available,
                           addonGroupIds: item.addon_group_ids || [],
+                          imageUrl: item.image_url || '',
                           sortOrder: item.sort_order || 100,
                         })
                       }
@@ -312,15 +330,25 @@ export default function AdminMenuTab({
                         {group.max_select ? ` · Max ${group.max_select}` : ''}
                       </p>
                     </div>
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-stone-600">
-                      <input
-                        type="checkbox"
-                        checked={group.is_available}
-                        onChange={() => toggleGroupAvailability(group)}
-                        className="h-4 w-4 rounded border-stone-300 text-pine-500"
-                      />
-                      Active
-                    </label>
+                    <div className="flex items-center gap-3">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-stone-600">
+                        <input
+                          type="checkbox"
+                          checked={group.is_available}
+                          onChange={() => toggleGroupAvailability(group)}
+                          className="h-4 w-4 rounded border-stone-300 text-pine-500"
+                        />
+                        Active
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => deleteAddonGroup(group)}
+                        className="text-stone-400 hover:text-red-600"
+                        title="Delete group"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
 
                   <ul className="mt-3 space-y-2">
@@ -494,6 +522,17 @@ function MenuItemEditorModal({ initial, addonGroups, saving, onClose, onSave }) 
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 focus:border-gloria-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-muted">Photo URL (Optional)</label>
+            <input
+              type="text"
+              value={form.imageUrl || ''}
+              onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+              placeholder="/images/schnitzelz/vienna-schnitzel.webp or https://..."
+              className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-xs focus:border-gloria-500 focus:outline-none"
             />
           </div>
 

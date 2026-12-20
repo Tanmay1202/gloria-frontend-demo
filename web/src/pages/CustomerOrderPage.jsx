@@ -5,9 +5,9 @@ import {
   Clock,
   ShoppingBag,
   Receipt,
-  Sparkles,
   X,
-  LayoutDashboard,
+  ArrowDown,
+  UtensilsCrossed,
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import {
@@ -38,12 +38,10 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [dietaryFilter, setDietaryFilter] = useState(null);
 
-  // Cart lines array
   const [cartLines, setCartLines] = useState([]);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [customizingItem, setCustomizingItem] = useState(null);
 
-  // Checkout state
   const [orderType, setOrderType] = useState('takeaway');
   const [tableNumber, setTableNumber] = useState('');
   const [partySize, setPartySize] = useState('');
@@ -56,7 +54,6 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // Active tracked order
   const [trackedOrder, setTrackedOrder] = useState(null);
   const [trackingCredentials, setTrackingCredentials] = useState(() => {
     try {
@@ -186,6 +183,17 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
     });
   }, [menuItems, searchQuery, dietaryFilter]);
 
+  const featuredItems = useMemo(() => {
+    const names = [
+      "Jack's (Fully Loaded)",
+      "Hunter's Schnitzel",
+      'Schnitzel Cordon Bleu',
+      'Schnitzel Champignon',
+    ];
+    const picked = names.map((n) => menuItems.find((m) => m.name === n)).filter(Boolean);
+    return picked.length >= 3 ? picked : menuItems.slice(0, 4);
+  }, [menuItems]);
+
   const cartQuantityByItemId = useMemo(() => {
     const map = {};
     for (const line of cartLines) {
@@ -302,6 +310,9 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
   };
 
   const isAccepting = settings?.is_accepting_orders !== false;
+  const displayPhone = settings?.phone || '+1 604 758 2255';
+  const telHref = `tel:${displayPhone.replace(/[^+\d]/g, '')}`;
+
   const customizingGroups = useMemo(() => {
     if (!customizingItem) return [];
     return (customizingItem.addon_group_ids || [])
@@ -310,42 +321,37 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
   }, [customizingItem, addonGroupsById]);
 
   return (
-    <div className="min-h-screen pb-24 lg:pb-12">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-30 border-b border-stone-200/80 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gloria-500 text-white shadow-sm">
-              <span className="font-display text-lg font-bold">
-                {(settings?.name || 'S').slice(0, 1)}
-              </span>
-            </div>
-            <div>
-              <h1 className="font-display text-lg font-bold leading-none text-ink sm:text-xl">
-                {settings?.name || 'Schnitzelz'}
-              </h1>
-              <p className="mt-0.5 text-xs text-muted">
-                Direct Ordering · Zero Commission · Canada (CAD)
-              </p>
-            </div>
-          </div>
+    <div className="min-h-screen bg-cocoa-950 text-cream pb-24 lg:pb-0">
+      {/* ALWAYS-VISIBLE STICKY HEADER WITH PHONE NUMBER AT ALL TIMES */}
+      <header className="sticky top-0 z-40 border-b border-cocoa-700 bg-cocoa-950/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+          <a href="#top" className="flex items-center gap-3 shrink-0">
+            <img
+              src="/images/schnitzelz/favicon.png"
+              alt="Schnitzelz"
+              className="h-9 w-auto rounded-md object-contain"
+            />
+            <span className="hidden text-xs font-medium tracking-wide text-almond sm:inline">
+              Abbotsford, BC
+            </span>
+          </a>
 
-          <div className="flex items-center gap-2">
-            <div
-              className={`hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold sm:inline-flex ${
-                isAccepting ? 'bg-pine-50 text-pine-700' : 'bg-amber-50 text-amber-800'
-              }`}
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  isAccepting ? 'bg-pine-500 animate-pulse' : 'bg-amber-500'
-                }`}
-              />
-              {isAccepting
-                ? `Open · ~${settings?.estimated_prep_minutes || 20} min`
-                : 'Orders Paused'}
-            </div>
+          <nav className="hidden items-center gap-6 text-xs font-semibold uppercase tracking-wider text-almond md:flex">
+            <a href="#featured" className="transition hover:text-amberbavaria-400">
+              Featured
+            </a>
+            <a href="#menu" className="transition hover:text-amberbavaria-400">
+              Explore Menu
+            </a>
+            <a href="#story" className="transition hover:text-amberbavaria-400">
+              Our Story
+            </a>
+            <a href="#hours" className="transition hover:text-amberbavaria-400">
+              Hours &amp; Location
+            </a>
+          </nav>
 
+          <div className="flex items-center gap-2 sm:gap-2.5">
             {trackedOrder && (
               <button
                 type="button"
@@ -353,73 +359,196 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
                   fetchTrackedOrder(trackingCredentials);
                   setTrackerOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-cream px-3 py-2 text-xs font-semibold text-ink hover:border-gloria-500/50 hover:bg-gloria-50"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-cocoa-700 bg-cocoa-900 px-2.5 py-2 text-xs font-semibold text-cream transition hover:border-amberbavaria-500"
               >
-                <Receipt className="h-3.5 w-3.5 text-gloria-600" />
-                Track #{trackedOrder.order_code}
+                <Receipt className="h-3.5 w-3.5 text-amberbavaria-400" />
+                <span className="hidden sm:inline">Order</span> #{trackedOrder.order_code}
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={onNavigateAdmin}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-ink transition hover:border-gloria-500 hover:text-gloria-600"
+            {/* Pinned Phone Number Pill — ALWAYS visible across every section & viewport */}
+            <a
+              href={telHref}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amberbavaria-500/50 bg-amberbavaria-500/15 px-3 py-2 text-xs font-bold tabular-nums text-amberbavaria-400 transition hover:bg-amberbavaria-500 hover:text-cocoa-950"
             >
-              <LayoutDashboard className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Owner Portal</span>
-            </button>
+              <Phone className="h-3.5 w-3.5 shrink-0" />
+              <span>{displayPhone}</span>
+            </a>
           </div>
         </div>
       </header>
 
-      {/* Hero */}
-      <section className="border-b border-stone-200/70 bg-gradient-to-br from-white via-cream to-gloria-50/50">
-        <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-9">
-          <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
-            <div className="max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-gloria-100/80 px-3 py-1 text-xs font-semibold text-gloria-700">
-                <Sparkles className="h-3.5 w-3.5" />
-                Order Direct — Cash or Card at Pickup Counter
-              </div>
-              <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-                {settings?.tagline || 'Authentic Schnitzels, Burgers & Platters — Abbotsford, BC'}
-              </h2>
-              <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-muted sm:text-sm">
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="h-4 w-4 text-gloria-500" />
-                  {settings?.address || '4-33324 South Fraser Way, Abbotsford, BC V2S 2B4'}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Phone className="h-4 w-4 text-gloria-500" />
-                  {settings?.phone || '+1 604 758 2255'}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Clock className="h-4 w-4 text-gloria-500" />
-                  {settings?.hours_label || 'Daily 9:00 AM - 9:00 PM PST'}
-                </span>
-              </div>
+      {/* ATMOSPHERIC BAVARIAN HERO */}
+      <section id="top" className="relative overflow-hidden border-b border-cocoa-700">
+        <div
+          className="absolute inset-0 bg-cover bg-center"
+          style={{ backgroundImage: "url('/images/schnitzelz/dining-bg.webp')" }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#120C09] via-[#120C09]/90 to-[#120C09]/65" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#120C09] via-transparent to-[#120C09]/40" />
+
+        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:py-16">
+          <div className="lg:col-span-7">
+            <div className="inline-flex items-center gap-2 rounded-full border border-amberbavaria-500/35 bg-cocoa-900/90 px-3.5 py-1.5 text-xs font-semibold text-amberbavaria-400">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  isAccepting ? 'bg-pine-500 animate-pulse' : 'bg-crimson'
+                }`}
+              />
+              {isAccepting
+                ? `Kitchen Open · Direct Orders Ready in ~${settings?.estimated_prep_minutes || 20} min`
+                : 'Online Orders Temporarily Paused'}
             </div>
 
-            <div className="flex shrink-0 items-center gap-2 rounded-2xl border border-stone-200/80 bg-white px-4 py-3 text-xs shadow-sm">
-              <div className="text-right">
-                <p className="font-semibold text-ink">Prices in CAD ($)</p>
-                <p className="text-muted">
-                  {settings?.tax_label || 'GST (5%)'} applied at checkout
+            <h1 className="mt-5 font-display text-4xl font-bold leading-[1.1] tracking-tight text-cream sm:text-5xl lg:text-6xl">
+              Handmade Bavarian Schnitzels,{' '}
+              <span className="italic text-amberbavaria-400">Served Schnappy.</span>
+            </h1>
+
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-almond sm:text-base">
+              An Abbotsford &amp; Fraser Valley tradition crafted fresh from scratch—hand-pounded
+              cutlets, house mushroom &amp; hunter gravies, and coated crunchy fries. Order direct
+              for <strong className="text-cream">Pickup</strong> or{' '}
+              <strong className="text-cream">Dine-In</strong> and pay by cash or card at the
+              counter.
+            </p>
+
+            <div className="mt-7 flex flex-wrap items-center gap-3.5">
+              <a
+                href="#menu"
+                className="inline-flex items-center gap-2 rounded-xl bg-amberbavaria-500 px-6 py-3.5 text-sm font-bold text-cocoa-950 shadow-lg transition hover:bg-amberbavaria-400"
+              >
+                Explore Menu &amp; Order
+                <ArrowDown className="h-4 w-4" />
+              </a>
+              <a
+                href={telHref}
+                className="inline-flex items-center gap-2 rounded-xl border border-cocoa-600 bg-cocoa-900/80 px-5 py-3.5 text-sm font-semibold text-cream transition hover:border-amberbavaria-500 hover:text-amberbavaria-400"
+              >
+                <Phone className="h-4 w-4 text-amberbavaria-400" />
+                Call {displayPhone}
+              </a>
+            </div>
+
+            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-almond">
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin className="h-3.5 w-3.5 text-amberbavaria-400" />
+                {settings?.address || '4-33324 South Fraser Way, Abbotsford, BC V2S 2B4'}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 text-amberbavaria-400" />
+                {settings?.hours_label || 'Mon–Tue 11 AM–9 PM · Wed–Sun 8 AM–9 PM'}
+              </span>
+            </div>
+          </div>
+
+          {/* Right Editorial Card */}
+          <div className="hidden lg:col-span-5 lg:block">
+            <div className="overflow-hidden rounded-3xl border border-cocoa-700 bg-cocoa-900/90 shadow-2xl">
+              <div className="relative aspect-[16/10] w-full overflow-hidden">
+                <img
+                  src="/images/schnitzelz/hero-grill.webp"
+                  alt="Fresh from the grill at Schnitzelz"
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-cocoa-900 via-transparent to-transparent" />
+              </div>
+              <div className="p-5">
+                <p className="text-[11px] font-bold uppercase tracking-widest text-amberbavaria-400">
+                  Fresh From The Kitchen
                 </p>
+                <p className="mt-1 font-display text-xl font-bold text-cream">
+                  All Dishes Are Served With Our Love
+                </p>
+                <div className="mt-3 grid grid-cols-2 gap-3 border-t border-cocoa-700 pt-3 text-xs text-almond">
+                  <div>
+                    <p className="font-semibold text-cream">Mon – Tue</p>
+                    <p>11:00 AM – 9:00 PM</p>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-cream">Wed – Sun (Incl. Breakfast)</p>
+                    <p>8:00 AM – 9:00 PM</p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Main Content */}
-      <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
+      <div className="bavarian-divider h-1.5 w-full opacity-75" />
+
+      {/* FEATURED BAVARIAN DELICACIES */}
+      {featuredItems.length > 0 && (
+        <section id="featured" className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-amberbavaria-400">
+                Guest Favourites
+              </p>
+              <h2 className="mt-1 font-display text-2xl font-bold text-cream sm:text-3xl">
+                Featured Bavarian Delicacies
+              </h2>
+            </div>
+            <a
+              href="#menu"
+              className="text-xs font-bold uppercase tracking-wider text-amberbavaria-400 hover:underline"
+            >
+              View Full Menu &rarr;
+            </a>
+          </div>
+
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {featuredItems.map((item) => (
+              <div
+                key={item.id}
+                className="group flex flex-col overflow-hidden rounded-2xl border border-cocoa-700 bg-cocoa-900 transition hover:border-amberbavaria-500/60"
+              >
+                {item.image_url && (
+                  <div className="relative aspect-[4/3] overflow-hidden bg-cocoa-950">
+                    <img
+                      src={item.image_url}
+                      alt={item.name}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-cocoa-900 via-transparent to-transparent" />
+                  </div>
+                )}
+                <div className="flex flex-1 flex-col justify-between p-4">
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="font-display text-base font-bold text-cream">{item.name}</h3>
+                      <span className="shrink-0 text-sm font-bold tabular-nums text-amberbavaria-400">
+                        {formatCAD(item.price_cents)}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs leading-relaxed text-almond line-clamp-2">
+                      {item.description}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleItemClick(item)}
+                    className="mt-4 w-full rounded-xl border border-amberbavaria-500/40 bg-cocoa-950 py-2 text-xs font-bold text-amberbavaria-400 transition hover:bg-amberbavaria-500 hover:text-cocoa-950"
+                  >
+                    Order Now
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* MAIN INTERACTIVE ORDERING MENU + STICKY ORDER BAG */}
+      <main id="menu" className="mx-auto max-w-7xl px-4 pt-4 pb-14 sm:px-6">
         {!isSupabaseConfigured ? (
-          <div className="mx-auto max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-950">
+          <div className="mx-auto max-w-xl rounded-2xl border border-amberbavaria-500/40 bg-cocoa-900 p-6 text-sm text-cream">
             <h3 className="font-display text-lg font-bold">Supabase Environment Variables Missing</h3>
-            <p className="mt-2 leading-relaxed">
-              Add <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-xs">VITE_SUPABASE_URL</code> and{' '}
-              <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-xs">VITE_SUPABASE_ANON_KEY</code> in{' '}
+            <p className="mt-2 text-almond">
+              Add <code className="font-mono text-amberbavaria-400">VITE_SUPABASE_URL</code> and{' '}
+              <code className="font-mono text-amberbavaria-400">VITE_SUPABASE_ANON_KEY</code> in{' '}
               <strong>Vercel Project Settings &rarr; Environment Variables</strong>, then redeploy.
             </p>
           </div>
@@ -427,10 +556,10 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-8">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-28 animate-pulse rounded-2xl bg-white/80" />
+                <div key={i} className="h-36 animate-pulse rounded-2xl bg-cocoa-900" />
               ))}
             </div>
-            <div className="h-96 animate-pulse rounded-2xl bg-white/80 lg:col-span-4" />
+            <div className="h-96 animate-pulse rounded-2xl bg-cocoa-900 lg:col-span-4" />
           </div>
         ) : (
           <div className="grid items-start gap-8 lg:grid-cols-12">
@@ -450,7 +579,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
               />
             </div>
 
-            <aside className="hidden lg:sticky lg:top-[84px] lg:col-span-4 lg:block">
+            <aside className="hidden lg:sticky lg:top-[76px] lg:col-span-4 lg:block">
               <OrderPanel
                 settings={settings}
                 cartLines={cartLines}
@@ -485,12 +614,126 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
         )}
       </main>
 
-      {/* Mobile Floating Cart Button */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 p-3 backdrop-blur-md lg:hidden">
+      {/* OUR BAVARIAN STORY & FOUNDER SECTION */}
+      <section id="story" className="border-t border-cocoa-700 bg-cocoa-900/70">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12">
+          <div className="lg:col-span-5">
+            <div className="overflow-hidden rounded-3xl border border-cocoa-700 bg-cocoa-950 shadow-2xl">
+              <img
+                src="/images/schnitzelz/founder-jack.webp"
+                alt="Founder Mr. Jack Niemann in Schnitzelz apron"
+                className="aspect-[4/3] w-full object-cover object-top"
+              />
+              <div className="border-t border-cocoa-700 bg-cocoa-900 px-5 py-3 text-center">
+                <p className="text-xs uppercase tracking-widest text-almond">
+                  In Loving Memory of Founder
+                </p>
+                <p className="font-display text-lg font-bold text-amberbavaria-400">
+                  Mr. Jack Niemann
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-4 lg:col-span-7">
+            <p className="text-xs font-bold uppercase tracking-widest text-amberbavaria-400">
+              Bavarian Roots · Fraser Valley Tradition
+            </p>
+            <h2 className="font-display text-3xl font-bold text-cream sm:text-4xl">
+              A Fraser Valley Food Favourite in Abbotsford
+            </h2>
+            <blockquote className="border-l-2 border-amberbavaria-500 pl-4 font-display text-lg italic text-cream/95">
+              &ldquo;We pride ourselves in providing fresh, wholesome, quality meals at reasonable
+              prices every day to our valued customers.&rdquo;
+            </blockquote>
+            <p className="text-sm leading-relaxed text-almond">
+              Inspired by traditional Bavarian schnitzel houses, every cutlet is hand-pounded,
+              breaded to crisp perfection, and paired with rich house-made Hunter, Madagascar
+              Peppercorn, or Béarnaise sauces—plus classic 4-bean salad, coleslaw, and crunchy
+              coated fries.
+            </p>
+            <div className="pt-2 flex flex-wrap gap-3">
+              <a
+                href="#menu"
+                className="inline-flex items-center gap-2 rounded-xl bg-amberbavaria-500 px-5 py-2.5 text-xs font-bold text-cocoa-950 hover:bg-amberbavaria-400"
+              >
+                <UtensilsCrossed className="h-4 w-4" />
+                Order Direct — No Third-Party Fees
+              </a>
+              <a
+                href={telHref}
+                className="inline-flex items-center gap-2 rounded-xl border border-cocoa-700 px-5 py-2.5 text-xs font-bold text-cream hover:border-amberbavaria-500"
+              >
+                <Phone className="h-4 w-4 text-amberbavaria-400" />
+                {displayPhone}
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* HOURS, LOCATION & FOOTER */}
+      <footer id="hours" className="border-t border-cocoa-700 bg-cocoa-950 py-12">
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 md:grid-cols-3">
+          <div>
+            <img
+              src="/images/schnitzelz/favicon.png"
+              alt="Schnitzelz"
+              className="h-9 w-auto rounded object-contain"
+            />
+            <p className="mt-3 text-xs leading-relaxed text-almond">
+              4-33324 South Fraser Way, Abbotsford, BC V2S 2B4, Canada
+            </p>
+            <a
+              href={telHref}
+              className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-amberbavaria-400 hover:underline"
+            >
+              <Phone className="h-4 w-4" />
+              {displayPhone}
+            </a>
+          </div>
+
+          <div className="text-xs text-almond">
+            <h3 className="font-display text-base font-bold text-cream">Opening Hours</h3>
+            <ul className="mt-2.5 space-y-1.5">
+              <li className="flex justify-between border-b border-cocoa-800 pb-1">
+                <span>Monday – Tuesday</span>
+                <span className="font-semibold text-cream">11:00 AM – 9:00 PM</span>
+              </li>
+              <li className="flex justify-between border-b border-cocoa-800 pb-1">
+                <span>Wednesday – Sunday</span>
+                <span className="font-semibold text-cream">8:00 AM – 9:00 PM</span>
+              </li>
+            </ul>
+          </div>
+
+          <div className="flex flex-col justify-between text-xs text-almond">
+            <div>
+              <h3 className="font-display text-base font-bold text-cream">Direct Ordering</h3>
+              <p className="mt-2">
+                Pickup &amp; Dine-In · Pay by Cash or Card at Counter · {settings?.tax_label || 'GST (5%)'}
+              </p>
+            </div>
+            <div className="mt-4 flex items-center justify-between border-t border-cocoa-800 pt-3">
+              <span>&copy; {new Date().getFullYear()} Schnitzelz Abbotsford</span>
+              <button
+                type="button"
+                onClick={onNavigateAdmin}
+                className="text-xs font-semibold text-almond/80 underline-offset-4 hover:text-amberbavaria-400 hover:underline"
+              >
+                Staff / Owner Portal
+              </button>
+            </div>
+          </div>
+        </div>
+      </footer>
+
+      {/* Mobile Floating Cart Bar */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-cocoa-700 bg-cocoa-950/95 p-3 backdrop-blur-md lg:hidden">
         <button
           type="button"
           onClick={() => setMobileCartOpen(true)}
-          className="flex w-full items-center justify-between rounded-2xl bg-gloria-500 px-5 py-3.5 text-sm font-bold text-white shadow-lg"
+          className="flex w-full items-center justify-between rounded-2xl bg-amberbavaria-500 px-5 py-3.5 text-sm font-bold text-cocoa-950 shadow-lg"
         >
           <span className="inline-flex items-center gap-2">
             <ShoppingBag className="h-4 w-4" />
@@ -502,16 +745,16 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
 
       {/* Mobile Cart Drawer */}
       {mobileCartOpen && (
-        <div className="fixed inset-0 z-40 flex items-end bg-ink/50 backdrop-blur-sm lg:hidden">
-          <div className="max-h-[90vh] w-full overflow-y-auto rounded-t-3xl bg-cream p-4">
+        <div className="fixed inset-0 z-50 flex items-end bg-black/75 backdrop-blur-sm lg:hidden">
+          <div className="max-h-[90vh] w-full overflow-y-auto rounded-t-3xl border-t border-cocoa-700 bg-cocoa-950 p-4">
             <div className="mb-3 flex items-center justify-between px-1">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted">
+              <span className="text-xs font-semibold uppercase tracking-wider text-almond">
                 Checkout
               </span>
               <button
                 type="button"
                 onClick={() => setMobileCartOpen(false)}
-                className="rounded-full bg-white p-1.5 text-ink shadow-sm"
+                className="rounded-full bg-cocoa-900 p-1.5 text-cream"
               >
                 <X className="h-4 w-4" />
               </button>

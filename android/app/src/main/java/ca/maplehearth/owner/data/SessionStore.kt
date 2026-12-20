@@ -34,8 +34,17 @@ class SessionStore(context: Context) {
         get() = prefs.getBoolean("auto_redirect_all", true)
         set(value) = prefs.edit().putBoolean("auto_redirect_all", value).apply()
 
+    var autoPrintOnAccept: Boolean
+        get() = prefs.getBoolean("auto_print_on_accept", false)
+        set(value) = prefs.edit().putBoolean("auto_print_on_accept", value).apply()
+
+    var selectedPrinterAddress: String?
+        get() = prefs.getString("selected_printer_address", null)
+        set(value) = prefs.edit().putString("selected_printer_address", value).apply()
+
     var savedPrinterLabel: String
-        get() = prefs.getString("saved_printer_label", "System / Bluetooth Printer") ?: "System / Bluetooth Printer"
+        get() = prefs.getString("saved_printer_label", "Android System Print / Save PDF")
+            ?: "Android System Print / Save PDF"
         set(value) = prefs.edit().putString("saved_printer_label", value).apply()
 
     fun saveSession(session: AuthSession, fallbackEmail: String? = null) {

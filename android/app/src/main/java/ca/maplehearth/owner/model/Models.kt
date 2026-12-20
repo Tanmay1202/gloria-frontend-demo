@@ -82,6 +82,7 @@ data class MenuItemRow(
     val description: String = "",
     @SerialName("price_cents") val priceCents: Int = 0,
     @SerialName("is_available") val isAvailable: Boolean = true,
+    @SerialName("addon_group_ids") val addonGroupIds: List<String> = emptyList(),
     @SerialName("sort_order") val sortOrder: Int = 0
 )
 
