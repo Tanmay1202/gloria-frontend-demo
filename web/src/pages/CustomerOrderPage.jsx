@@ -1,10 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   MapPin,
   Phone,
   Clock,
   ShoppingBag,
-  Receipt,
   X,
   ArrowDown,
   UtensilsCrossed,
@@ -64,6 +63,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
     }
   });
   const [trackerOpen, setTrackerOpen] = useState(false);
+  const trackerOpenRef = useRef(false);
   const [refreshingOrder, setRefreshingOrder] = useState(false);
 
   const loadStorefrontData = async () => {
@@ -118,7 +118,32 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
     };
   }, []);
 
-  const fetchTrackedOrder = async (creds) => {
+  const clearSavedOrder = useCallback(() => {
+    try {
+      localStorage.removeItem(SAVED_ORDER_KEY);
+    } catch {
+      // Ignore localStorage access errors
+    }
+    setTrackedOrder(null);
+    setTrackingCredentials(null);
+  }, []);
+
+  const handleCloseTracker = useCallback(() => {
+    trackerOpenRef.current = false;
+    setTrackerOpen(false);
+    if (trackedOrder?.status === 'completed' || trackedOrder?.status === 'cancelled') {
+      clearSavedOrder();
+    }
+  }, [trackedOrder?.status, clearSavedOrder]);
+
+  useEffect(() => {
+    trackerOpenRef.current = trackerOpen;
+    if (!trackerOpen && (trackedOrder?.status === 'completed' || trackedOrder?.status === 'cancelled')) {
+      clearSavedOrder();
+    }
+  }, [trackerOpen, trackedOrder?.status, clearSavedOrder]);
+
+  const fetchTrackedOrder = useCallback(async (creds) => {
     if (!supabase || !creds?.order_code || !creds?.tracking_token) return;
     setRefreshingOrder(true);
     const { data, error } = await supabase.rpc('get_order_status', {
@@ -126,26 +151,48 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
       p_tracking_token: creds.tracking_token,
     });
     setRefreshingOrder(false);
-    if (!error && data) {
-      setTrackedOrder(data);
+    if (error) return;
+
+    if (!data) {
+      trackerOpenRef.current = false;
+      setTrackerOpen(false);
+      clearSavedOrder();
+      return;
     }
-  };
+
+    const isTerminal = data.status === 'completed' || data.status === 'cancelled';
+    if (isTerminal) {
+      try {
+        localStorage.removeItem(SAVED_ORDER_KEY);
+      } catch {
+        // Ignore localStorage access errors
+      }
+      if (!trackerOpenRef.current) {
+        clearSavedOrder();
+        return;
+      }
+    }
+
+    setTrackedOrder(data);
+  }, [clearSavedOrder]);
 
   useEffect(() => {
     if (trackingCredentials) fetchTrackedOrder(trackingCredentials);
-  }, [trackingCredentials]);
+  }, [trackingCredentials, fetchTrackedOrder]);
 
   useEffect(() => {
-    if (!trackerOpen || !trackingCredentials) return;
+    if (!trackingCredentials) return;
     const isTerminal =
       trackedOrder?.status === 'completed' || trackedOrder?.status === 'cancelled';
     if (isTerminal) return;
 
-    const timer = setInterval(() => {
-      fetchTrackedOrder(trackingCredentials);
-    }, 3500);
+    // Poll faster while modal is open, and keep polling in background so completed orders clear from header automatically
+    const timer = setInterval(
+      () => fetchTrackedOrder(trackingCredentials),
+      trackerOpen ? 3500 : 5000
+    );
     return () => clearInterval(timer);
-  }, [trackerOpen, trackingCredentials, trackedOrder?.status]);
+  }, [trackerOpen, trackingCredentials, trackedOrder?.status, fetchTrackedOrder]);
 
   const addonGroupsById = useMemo(() => {
     const map = {};
@@ -296,6 +343,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
         tracking_token: data.tracking_token,
       };
       localStorage.setItem(SAVED_ORDER_KEY, JSON.stringify(creds));
+      trackerOpenRef.current = true;
       setTrackingCredentials(creds);
       setTrackedOrder(data);
       setTrackerOpen(true);
@@ -352,19 +400,48 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-2.5">
-            {trackedOrder && (
-              <button
-                type="button"
-                onClick={() => {
-                  fetchTrackedOrder(trackingCredentials);
-                  setTrackerOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-cocoa-700 bg-cocoa-900 px-2.5 py-2 text-xs font-semibold text-cream transition hover:border-amberbavaria-500"
-              >
-                <Receipt className="h-3.5 w-3.5 text-amberbavaria-400" />
-                <span className="hidden sm:inline">Order</span> #{trackedOrder.order_code}
-              </button>
-            )}
+            {trackedOrder &&
+              trackedOrder.status !== 'completed' &&
+              trackedOrder.status !== 'cancelled' && (() => {
+                const statusBadge = {
+                  pending: {
+                    label: 'Order Sent',
+                    dot: 'bg-amberbavaria-400 animate-pulse',
+                    style: 'border-cocoa-700 bg-cocoa-900 hover:border-amberbavaria-500',
+                  },
+                  preparing: {
+                    label: 'Preparing',
+                    dot: 'bg-amberbavaria-400 animate-pulse',
+                    style: 'border-amberbavaria-500/60 bg-cocoa-900 hover:border-amberbavaria-400',
+                  },
+                  ready: {
+                    label: 'Ready!',
+                    dot: 'bg-pine-500 animate-pulse',
+                    style: 'border-pine-500/70 bg-pine-500/15 hover:border-pine-500',
+                  },
+                }[trackedOrder.status] || {
+                  label: 'Order',
+                  dot: 'bg-amberbavaria-400',
+                  style: 'border-cocoa-700 bg-cocoa-900 hover:border-amberbavaria-500',
+                };
+
+                return (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      trackerOpenRef.current = true;
+                      setTrackerOpen(true);
+                      fetchTrackedOrder(trackingCredentials);
+                    }}
+                    title="Track your active order status"
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold text-cream transition ${statusBadge.style}`}
+                  >
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${statusBadge.dot}`} />
+                    <span className="hidden sm:inline">{statusBadge.label} ·</span>
+                    <span className="tabular-nums">#{trackedOrder.order_code}</span>
+                  </button>
+                );
+              })()}
 
             {/* Pinned Phone Number Pill — ALWAYS visible across every section & viewport */}
             <a
@@ -809,7 +886,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
         <OrderTrackerModal
           order={trackedOrder}
           timezone={settings?.timezone || 'America/Vancouver'}
-          onClose={() => setTrackerOpen(false)}
+          onClose={handleCloseTracker}
           onRefresh={() => fetchTrackedOrder(trackingCredentials)}
           refreshing={refreshingOrder}
         />

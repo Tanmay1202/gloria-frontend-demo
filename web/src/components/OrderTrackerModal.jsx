@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -40,9 +40,35 @@ export default function OrderTrackerModal({
   onRefresh,
   refreshing,
 }) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  const isCompleted = order?.status === 'completed';
+  const isCancelled = order?.status === 'cancelled';
+  const isTerminal = isCompleted || isCancelled;
+  const [autoCloseSeconds, setAutoCloseSeconds] = useState(6);
+
+  useEffect(() => {
+    if (!isCompleted) {
+      setAutoCloseSeconds(6);
+      return undefined;
+    }
+    setAutoCloseSeconds(6);
+    const interval = setInterval(() => {
+      setAutoCloseSeconds((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          onCloseRef.current?.();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [isCompleted, order?.order_code]);
+
   if (!order) return null;
 
-  const isCancelled = order.status === 'cancelled';
   const currentIdx = STATUS_INDEX[order.status] ?? 0;
 
   const statusHeadline = {
@@ -101,8 +127,8 @@ export default function OrderTrackerModal({
           <div className="mt-6 grid grid-cols-4 gap-2">
             {STEPS.map((step, idx) => {
               const Icon = step.icon;
-              const done = idx < currentIdx;
-              const active = idx === currentIdx;
+              const done = isCompleted || idx < currentIdx;
+              const active = !isCompleted && idx === currentIdx;
               return (
                 <div key={step.key} className="flex flex-col items-center text-center">
                   <div
@@ -130,6 +156,18 @@ export default function OrderTrackerModal({
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {isCompleted && (
+          <div className="mt-5 flex items-start gap-3 rounded-2xl border border-pine-500/40 bg-pine-500/15 p-3.5 text-xs text-cream">
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-pine-500" />
+            <div>
+              <p className="font-bold text-pine-500">Order Received &amp; Paid</p>
+              <p className="mt-0.5 text-almond">
+                Closing automatically in {autoCloseSeconds}s and clearing from your header so you can place a new order anytime.
+              </p>
+            </div>
           </div>
         )}
 
@@ -218,23 +256,29 @@ export default function OrderTrackerModal({
           </div>
         </div>
 
-        <div className="mt-5 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={refreshing}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-cocoa-700 px-3.5 py-2.5 text-xs font-semibold text-cream hover:bg-cocoa-800"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-            Refresh Status
-          </button>
+        <div className={`mt-5 flex items-center gap-3 ${isTerminal ? 'justify-end' : 'justify-between'}`}>
+          {!isTerminal && (
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={refreshing}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-cocoa-700 px-3.5 py-2.5 text-xs font-semibold text-cream hover:bg-cocoa-800"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              Refresh Status
+            </button>
+          )}
 
           <button
             type="button"
             onClick={onClose}
             className="rounded-xl bg-amberbavaria-500 px-5 py-2.5 text-xs font-bold text-cocoa-950 hover:bg-amberbavaria-400"
           >
-            Back to Menu
+            {isCompleted
+              ? 'Done · Order Again'
+              : isCancelled
+                ? 'Dismiss · Back to Menu'
+                : 'Back to Menu'}
           </button>
         </div>
       </div>
