@@ -769,7 +769,7 @@ export default function AdminOffersTab({ menuItems, settings }) {
                             promo_code: `SCHNITZEL${Math.floor(10 + Math.random() * 89)}`,
                           })
                         }
-                        className="rounded-xl border border-stone-200 bg-white px-2.5 text-[11px] font-semibold hover:bg-stone-100"
+                        className="rounded-xl border border-stone-200 bg-white px-2.5 text-[11px] font-semibold text-ink hover:bg-stone-100"
                       >
                         Gen
                       </button>
@@ -1018,7 +1018,7 @@ export default function AdminOffersTab({ menuItems, settings }) {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-xl border border-stone-200 px-4 py-2 text-xs font-semibold"
+                  className="rounded-xl border border-stone-200 bg-white px-4 py-2 text-xs font-semibold text-ink hover:bg-stone-50"
                 >
                   Cancel
                 </button>

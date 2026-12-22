@@ -6,6 +6,29 @@
   html {
     scroll-behavior: smooth;
   }
+
+  /* Admin portal uses light surfaces while body uses dark-theme text-cream */
+  .admin-portal input,
+  .admin-portal select,
+  .admin-portal textarea {
+    color: #17201c;
+  }
+
+  .admin-portal select option {
+    color: #17201c;
+    background-color: #ffffff;
+  }
+
+  .admin-portal input::placeholder,
+  .admin-portal textarea::placeholder {
+    color: #5d6661;
+    opacity: 1;
+  }
+}
+
+.admin-portal {
+  color: #17201c;
+  color-scheme: light;
 }
 
 /* Subtle Bavarian lozenge (Rauten) hairline divider accent */

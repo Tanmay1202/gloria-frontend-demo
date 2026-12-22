@@ -158,7 +158,7 @@ export default function AdminOrdersTab({
             })}
           </div>
 
-          <div className="bg-stone-50/70 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-stone-400">
+          <div className="bg-stone-50/70 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-stone-600">
             Today &amp; Recent
           </div>
 
@@ -254,12 +254,12 @@ export default function AdminOrdersTab({
                           {formatCAD(order.total_cents)}
                         </p>
                         {order.party_size ? (
-                          <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-stone-400">
+                          <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-stone-600">
                             {order.party_size}
                             <Users className="h-3 w-3" />
                           </p>
                         ) : (
-                          <p className="text-[11px] font-mono text-stone-400">
+                          <p className="text-[11px] font-mono font-medium text-stone-600">
                             #{order.order_code}
                           </p>
                         )}
@@ -361,7 +361,7 @@ export default function AdminOrdersTab({
                 <button
                   type="button"
                   onClick={() => setOrderInfoOpen((v) => !v)}
-                  className="flex w-full items-center justify-between text-xs font-semibold text-stone-400"
+                  className="flex w-full items-center justify-between text-xs font-semibold text-stone-600"
                 >
                   <span>ORDER DETAILS</span>
                   {orderInfoOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -430,7 +430,7 @@ export default function AdminOrdersTab({
                   <button
                     type="button"
                     onClick={() => setCustomerInfoOpen((v) => !v)}
-                    className="text-stone-400"
+                    className="text-stone-600"
                   >
                     {customerInfoOpen ? (
                       <ChevronUp className="h-4 w-4" />

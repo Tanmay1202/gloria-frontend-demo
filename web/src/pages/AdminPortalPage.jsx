@@ -193,7 +193,7 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
 
   if (!isSupabaseConfigured) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-stone-50 p-6">
+      <div className="admin-portal flex min-h-screen items-center justify-center bg-stone-50 p-6 text-ink">
         <div className="max-w-md rounded-2xl border border-amber-200 bg-white p-6 text-sm shadow-sm">
           <h2 className="text-lg font-bold text-ink">Missing Supabase Environment Variables</h2>
           <p className="mt-2 text-muted">
@@ -207,7 +207,7 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
 
   if (!authReady) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-stone-50 text-sm text-muted">
+      <div className="admin-portal flex min-h-screen items-center justify-center bg-stone-50 text-sm font-medium text-muted">
         Loading Owner Portal...
       </div>
     );
@@ -215,7 +215,7 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
 
   if (!session) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-stone-100 p-4">
+      <div className="admin-portal flex min-h-screen items-center justify-center bg-stone-100 p-4 text-ink">
         <div className="w-full max-w-md rounded-3xl border border-stone-200 bg-white p-7 shadow-xl">
           <button
             type="button"
@@ -291,7 +291,7 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
   const pendingTotal = orders.filter((o) => o.status === 'pending').length;
 
   return (
-    <div className="flex min-h-screen bg-[#F7F8FA]">
+    <div className="admin-portal flex min-h-screen bg-[#F7F8FA] text-ink">
       {/* Desktop Sidebar */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-stone-200 bg-white lg:flex">
         <div className="flex items-center gap-3 border-b border-stone-100 px-5 py-4">

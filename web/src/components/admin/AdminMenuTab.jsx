@@ -272,7 +272,7 @@ export default function AdminMenuTab({
                     <button
                       type="button"
                       onClick={() => deleteItem(item)}
-                      className="rounded-lg border border-stone-200 p-1.5 text-stone-400 hover:bg-red-50 hover:text-red-600"
+                      className="rounded-lg border border-stone-200 p-1.5 text-stone-600 hover:bg-red-50 hover:text-red-600"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -343,7 +343,7 @@ export default function AdminMenuTab({
                       <button
                         type="button"
                         onClick={() => deleteAddonGroup(group)}
-                        className="text-stone-400 hover:text-red-600"
+                        className="text-stone-600 hover:text-red-600"
                         title="Delete group"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -375,7 +375,7 @@ export default function AdminMenuTab({
                           <button
                             type="button"
                             onClick={() => deleteAddonOption(opt.id)}
-                            className="text-stone-400 hover:text-red-600"
+                            className="text-stone-600 hover:text-red-600"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
