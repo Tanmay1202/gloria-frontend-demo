@@ -69,9 +69,10 @@ class OrderMonitorService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val brandName = OrderHub.uiState.value.settings.name.ifBlank { "Schnitzelz" }
         val notification = NotificationCompat.Builder(this, OrderHub.CHANNEL_MONITOR)
             .setSmallIcon(R.drawable.ic_stat_bell)
-            .setContentTitle("Maple & Hearth · Listening for Orders")
+            .setContentTitle("$brandName · Listening for Orders")
             .setContentText("Counter device connected to live order queue")
             .setOngoing(true)
             .setSilent(true)
