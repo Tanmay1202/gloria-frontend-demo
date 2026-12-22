@@ -508,7 +508,7 @@ private fun EndOfDayReportScreen(
                         ReportMetricCard(
                             title = "Delivery fees (CAD)",
                             value = CanadianFormat.formatPlainAmount(report.deliveryFeesCents),
-                            sub = "with 0.00 Tax (included)",
+                            sub = "Delivery: ${report.deliveryCount} orders",
                             modifier = Modifier.weight(1f)
                         )
                     }

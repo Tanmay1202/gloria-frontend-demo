@@ -108,6 +108,12 @@ object ReceiptPrinter {
         line("Fulfill: ${order.fulfillmentLabel}")
         line("Customer: ${order.customerName}")
         line("Phone: ${order.customerPhone}")
+        if (order.orderType == "delivery" && !order.deliveryAddress.isNullOrBlank()) {
+            line("Deliver To: ${order.deliveryAddress}")
+        }
+        if (!order.deliveryInstructions.isNullOrBlank()) {
+            line("Driver Note: ${order.deliveryInstructions}")
+        }
         if (!order.specialInstructions.isNullOrBlank()) {
             line("Note: ${order.specialInstructions}")
         }
@@ -126,6 +132,13 @@ object ReceiptPrinter {
         }
         line("--------------------------------")
         line(padRow("Sub-Total:", CanadianFormat.formatCad(order.subtotalCents)))
+        if (order.discountCents > 0) {
+            line(padRow(order.appliedOfferTitle ?: "Discount:", "-${CanadianFormat.formatCad(order.discountCents)}"))
+        }
+        if (order.orderType == "delivery") {
+            val feeStr = if (order.deliveryFeeCents > 0) CanadianFormat.formatCad(order.deliveryFeeCents) else "FREE"
+            line(padRow("Delivery Fee:", feeStr))
+        }
         line(padRow("${order.taxLabel}:", CanadianFormat.formatCad(order.taxCents)))
         writeRaw(0x1B, 0x45, 0x01) // Bold on
         line(padRow("TOTAL (CAD):", CanadianFormat.formatCad(order.totalCents)))
@@ -213,11 +226,15 @@ object ReceiptPrinter {
               <div><b>${esc(order.customerName)}</b> ${if (order.customerOrderNumber <= 1) "(1st order)" else "(Order #${order.customerOrderNumber})"}</div>
               <div>${esc(order.customerPhone)}</div>
               ${if (!order.customerEmail.isNullOrBlank()) "<div>${esc(order.customerEmail)}</div>" else ""}
+              ${if (order.orderType == "delivery" && !order.deliveryAddress.isNullOrBlank()) "<div style='margin-top:4px'><b>Deliver To:</b> ${esc(order.deliveryAddress)}</div>" else ""}
+              ${if (!order.deliveryInstructions.isNullOrBlank()) "<div><b>Driver Note:</b> ${esc(order.deliveryInstructions)}</div>" else ""}
               ${if (!order.specialInstructions.isNullOrBlank()) "<div style='margin-top:4px'><b>Note:</b> ${esc(order.specialInstructions)}</div>" else ""}
               <div class="hr"></div>
               $itemsHtml
               <div class="hr"></div>
               <div class="row"><span>Sub-Total:</span><span>${esc(CanadianFormat.formatCad(order.subtotalCents))}</span></div>
+              ${if (order.discountCents > 0) "<div class='row'><span>${esc(order.appliedOfferTitle ?: "Discount")}:</span><span>-${esc(CanadianFormat.formatCad(order.discountCents))}</span></div>" else ""}
+              ${if (order.orderType == "delivery") "<div class='row'><span>Delivery Fee:</span><span>${if (order.deliveryFeeCents > 0) esc(CanadianFormat.formatCad(order.deliveryFeeCents)) else "FREE"}</span></div>" else ""}
               <div class="row"><span>${esc(order.taxLabel)}:</span><span>${esc(CanadianFormat.formatCad(order.taxCents))}</span></div>
               <div class="row total"><span>Total (CAD):</span><span>${esc(CanadianFormat.formatCad(order.totalCents))}</span></div>
             </body>
@@ -269,6 +286,8 @@ object ReceiptPrinter {
               <div class="row"><span>Card at Counter:</span><span>$${CanadianFormat.formatPlainAmount(report.cardCents)}</span></div>
               <div class="row"><span>Pickup orders:</span><span>${report.pickupCount}</span></div>
               <div class="row"><span>Dine-In orders:</span><span>${report.dineInCount}</span></div>
+              <div class="row"><span>Delivery orders:</span><span>${report.deliveryCount}</span></div>
+              <div class="row"><span>Delivery fees:</span><span>$${CanadianFormat.formatPlainAmount(report.deliveryFeesCents)}</span></div>
             </body>
             </html>
         """.trimIndent()

@@ -3,6 +3,8 @@ import {
   ClipboardList,
   BarChart3,
   Users,
+  Gift,
+  Megaphone,
   UtensilsCrossed,
   Settings,
   QrCode,
@@ -19,6 +21,8 @@ import { webOrderBell } from '../lib/webSound';
 import AdminOrdersTab from '../components/admin/AdminOrdersTab';
 import AdminReportsTab from '../components/admin/AdminReportsTab';
 import AdminCustomersTab from '../components/admin/AdminCustomersTab';
+import AdminOffersTab from '../components/admin/AdminOffersTab';
+import AdminPromotionsTab from '../components/admin/AdminPromotionsTab';
 import AdminMenuTab from '../components/admin/AdminMenuTab';
 import AdminSettingsTab from '../components/admin/AdminSettingsTab';
 import AdminWebsiteQrTab from '../components/admin/AdminWebsiteQrTab';
@@ -27,6 +31,8 @@ const NAV_ITEMS = [
   { id: 'orders', label: 'Live Orders', icon: ClipboardList },
   { id: 'reports', label: 'Reports & Charts', icon: BarChart3 },
   { id: 'customers', label: 'Customers', icon: Users },
+  { id: 'offers', label: 'Offers & Loyalty', icon: Gift },
+  { id: 'promotions', label: 'Promotions', icon: Megaphone },
   { id: 'menu', label: 'Menu & Add-ons', icon: UtensilsCrossed },
   { id: 'settings', label: 'Settings & Hours', icon: Settings },
   { id: 'website', label: 'Website & QR', icon: QrCode },
@@ -44,6 +50,7 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
 
   // Portal state
   const [activeNav, setActiveNav] = useState('orders');
+  const [promoAudiencePreset, setPromoAudiencePreset] = useState('all');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [orders, setOrders] = useState([]);
   const [settings, setSettings] = useState(null);
@@ -452,7 +459,27 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
 
           {activeNav === 'reports' && <AdminReportsTab orders={orders} settings={settings} />}
 
-          {activeNav === 'customers' && <AdminCustomersTab settings={settings} />}
+          {activeNav === 'customers' && (
+            <AdminCustomersTab
+              orders={orders}
+              settings={settings}
+              onNavigatePromotions={(preset) => {
+                setPromoAudiencePreset(preset || 'all');
+                setActiveNav('promotions');
+              }}
+            />
+          )}
+
+          {activeNav === 'offers' && (
+            <AdminOffersTab menuItems={menuItems} settings={settings} />
+          )}
+
+          {activeNav === 'promotions' && (
+            <AdminPromotionsTab
+              settings={settings}
+              defaultAudience={promoAudiencePreset}
+            />
+          )}
 
           {activeNav === 'menu' && (
             <AdminMenuTab

@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ShoppingBag,
   UtensilsCrossed,
+  Truck,
+  MapPin,
   Check,
   CheckCheck,
   Phone,
@@ -195,6 +197,8 @@ export default function AdminOrdersTab({
                           >
                             {isDineIn ? (
                               <UtensilsCrossed className="h-5 w-5" />
+                            ) : order.order_type === 'delivery' ? (
+                              <Truck className="h-5 w-5" />
                             ) : (
                               <ShoppingBag className="h-5 w-5" />
                             )}
@@ -332,7 +336,9 @@ export default function AdminOrdersTab({
                   {selectedOrder.status === 'ready' && (
                     <>
                       <CheckCheck className="h-4 w-4" />
-                      Ready for counter pickup / table
+                      {selectedOrder.order_type === 'delivery'
+                        ? 'Ready / Out for delivery'
+                        : 'Ready for counter pickup / table'}
                     </>
                   )}
                   {selectedOrder.status === 'completed' && (
@@ -386,6 +392,23 @@ export default function AdminOrdersTab({
                         ? ` · Est. ${selectedOrder.estimated_minutes} min`
                         : ''}
                     </dd>
+
+                    {selectedOrder.order_type === 'delivery' && selectedOrder.delivery_address && (
+                      <>
+                        <dt className="text-stone-500">Delivery To:</dt>
+                        <dd className="font-semibold text-ink">
+                          <span className="inline-flex items-start gap-1">
+                            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gloria-600" />
+                            <span>
+                              {selectedOrder.delivery_address}
+                              {selectedOrder.delivery_instructions
+                                ? ` (${selectedOrder.delivery_instructions})`
+                                : ''}
+                            </span>
+                          </span>
+                        </dd>
+                      </>
+                    )}
                   </dl>
                 )}
               </div>
@@ -493,6 +516,28 @@ export default function AdminOrdersTab({
                     <span>Sub-Total:</span>
                     <span className="tabular-nums">{formatCAD(selectedOrder.subtotal_cents)}</span>
                   </div>
+                  {Number(selectedOrder.discount_cents || 0) > 0 && (
+                    <div className="flex justify-between font-semibold text-pine-600">
+                      <span>{selectedOrder.applied_offer_title || 'Offer Discount'}:</span>
+                      <span className="tabular-nums">-{formatCAD(selectedOrder.discount_cents)}</span>
+                    </div>
+                  )}
+                  {selectedOrder.applied_offer_title && Number(selectedOrder.discount_cents || 0) === 0 && (
+                    <div className="flex justify-between font-semibold text-pine-600">
+                      <span>Reward Applied:</span>
+                      <span>{selectedOrder.applied_offer_title}</span>
+                    </div>
+                  )}
+                  {selectedOrder.order_type === 'delivery' && (
+                    <div className="flex justify-between text-stone-600">
+                      <span>Delivery Fee:</span>
+                      <span className="tabular-nums">
+                        {Number(selectedOrder.delivery_fee_cents || 0) > 0
+                          ? formatCAD(selectedOrder.delivery_fee_cents)
+                          : 'FREE'}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-stone-600">
                     <span>{selectedOrder.tax_label || 'GST (5%)'}:</span>
                     <span className="tabular-nums">{formatCAD(selectedOrder.tax_cents)}</span>

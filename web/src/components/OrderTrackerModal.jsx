@@ -11,6 +11,7 @@ import {
   CreditCard,
   UtensilsCrossed,
   Package,
+  Truck,
 } from 'lucide-react';
 import {
   formatCAD,
@@ -73,11 +74,16 @@ export default function OrderTrackerModal({
 
   const statusHeadline = {
     pending: 'Waiting for restaurant confirmation (ringing at counter)...',
-    preparing: `Accepted! Kitchen is preparing your order (~${order.estimated_minutes || 20} min).`,
+    preparing:
+      order.order_type === 'delivery'
+        ? `Accepted! Kitchen is preparing your delivery order (~${order.estimated_minutes || 35} min).`
+        : `Accepted! Kitchen is preparing your order (~${order.estimated_minutes || 20} min).`,
     ready:
-      order.order_type === 'dine_in'
-        ? 'Your order is ready!'
-        : 'Your order is ready at the pickup counter!',
+      order.order_type === 'delivery'
+        ? 'Your order is ready / out for delivery!'
+        : order.order_type === 'dine_in'
+          ? 'Your order is ready!'
+          : 'Your order is ready at the pickup counter!',
     completed: 'Order completed & paid. Thank you!',
     cancelled: 'This order was declined by the restaurant.',
   }[order.status];
@@ -175,14 +181,26 @@ export default function OrderTrackerModal({
           <div className="flex items-center gap-2.5 rounded-xl border border-cocoa-700 bg-cocoa-950 p-3">
             {order.order_type === 'dine_in' ? (
               <UtensilsCrossed className="h-4 w-4 text-amberbavaria-400" />
+            ) : order.order_type === 'delivery' ? (
+              <Truck className="h-4 w-4 text-amberbavaria-400" />
             ) : (
               <Package className="h-4 w-4 text-amberbavaria-400" />
             )}
             <div>
               <p className="text-[11px] font-medium uppercase text-almond">Order Type</p>
               <p className="text-xs font-bold text-cream">
-                {formatOrderTypeLabel(order.order_type, order.table_number, order.party_size)}
+                {formatOrderTypeLabel(
+                  order.order_type,
+                  order.table_number,
+                  order.party_size,
+                  order.delivery_address
+                )}
               </p>
+              {order.order_type === 'delivery' && order.delivery_instructions && (
+                <p className="mt-0.5 text-[11px] text-almond/80">
+                  Note: {order.delivery_instructions}
+                </p>
+              )}
             </div>
           </div>
 
@@ -207,7 +225,11 @@ export default function OrderTrackerModal({
               Order Items · {order.customer_name}
             </span>
             <span className="text-xs font-semibold text-amberbavaria-400">
-              {order.payment_status === 'paid' ? 'Paid' : 'Pay at Counter'}
+              {order.payment_status === 'paid'
+                ? 'Paid'
+                : order.order_type === 'delivery'
+                  ? 'Pay on Delivery'
+                  : 'Pay at Counter'}
             </span>
           </div>
 
@@ -245,6 +267,28 @@ export default function OrderTrackerModal({
               <span>Sub-Total</span>
               <span className="tabular-nums">{formatCAD(order.subtotal_cents)}</span>
             </div>
+            {Number(order.discount_cents || 0) > 0 && (
+              <div className="flex justify-between font-semibold text-pine-500">
+                <span>{order.applied_offer_title || 'Offer Discount'}</span>
+                <span className="tabular-nums">-{formatCAD(order.discount_cents)}</span>
+              </div>
+            )}
+            {order.applied_offer_title && Number(order.discount_cents || 0) === 0 && (
+              <div className="flex justify-between font-semibold text-pine-500">
+                <span>Reward Applied</span>
+                <span>{order.applied_offer_title}</span>
+              </div>
+            )}
+            {order.order_type === 'delivery' && (
+              <div className="flex justify-between">
+                <span>Delivery Fee</span>
+                <span className="tabular-nums">
+                  {Number(order.delivery_fee_cents || 0) > 0
+                    ? formatCAD(order.delivery_fee_cents)
+                    : 'FREE'}
+                </span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span>{order.tax_label || 'GST (5%)'}</span>
               <span className="tabular-nums">{formatCAD(order.tax_cents)}</span>

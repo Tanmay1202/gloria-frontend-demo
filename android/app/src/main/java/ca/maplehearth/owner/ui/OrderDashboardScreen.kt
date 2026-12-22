@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
@@ -552,7 +553,11 @@ private fun GloriaOrderRow(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (order.orderType == "dine_in") Icons.Rounded.TableRestaurant else Icons.Rounded.ShoppingBag,
+                        imageVector = when (order.orderType) {
+                            "dine_in" -> Icons.Rounded.TableRestaurant
+                            "delivery" -> Icons.Rounded.LocalShipping
+                            else -> Icons.Rounded.ShoppingBag
+                        },
                         contentDescription = null,
                         tint = AppColors.CharcoalPill,
                         modifier = Modifier.size(21.dp)

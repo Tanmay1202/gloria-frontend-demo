@@ -390,7 +390,7 @@ fun OrderDetailScreen(
                     order.status == "ready" -> Triple(
                         AppColors.GloriaGreenBg,
                         AppColors.GloriaGreen,
-                        "Ready for pickup / counter"
+                        if (order.orderType == "delivery") "Ready / Out for delivery" else "Ready for pickup / counter"
                     )
                     order.status == "completed" -> Triple(
                         AppColors.GloriaGreenBg,
@@ -461,6 +461,14 @@ fun OrderDetailScreen(
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     MetaRow(label = "Fulfillment:", value = order.fulfillmentLabel)
+                    if (order.orderType == "delivery" && !order.deliveryAddress.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        MetaRow(
+                            label = "Deliver To:",
+                            value = order.deliveryAddress +
+                                (if (!order.deliveryInstructions.isNullOrBlank()) " (${order.deliveryInstructions})" else "")
+                        )
+                    }
                 }
             }
 
@@ -660,6 +668,28 @@ fun OrderDetailScreen(
                 ) {
                     Text("Sub-Total:", fontSize = 15.sp, color = AppColors.Muted)
                     Text(CanadianFormat.formatCad(order.subtotalCents), fontSize = 15.sp, color = AppColors.Muted)
+                }
+                if (order.discountCents > 0) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(order.appliedOfferTitle ?: "Offer Discount:", fontSize = 15.sp, color = AppColors.GloriaGreen)
+                        Text("-${CanadianFormat.formatCad(order.discountCents)}", fontSize = 15.sp, color = AppColors.GloriaGreen)
+                    }
+                }
+                if (order.orderType == "delivery") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Delivery Fee:", fontSize = 15.sp, color = AppColors.Muted)
+                        Text(
+                            if (order.deliveryFeeCents > 0) CanadianFormat.formatCad(order.deliveryFeeCents) else "FREE",
+                            fontSize = 15.sp,
+                            color = AppColors.Muted
+                        )
+                    }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),

@@ -7,6 +7,11 @@ import {
   X,
   ArrowDown,
   UtensilsCrossed,
+  Gift,
+  Sparkles,
+  Tag,
+  CheckCircle2,
+  Info,
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import {
@@ -44,6 +49,8 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
   const [orderType, setOrderType] = useState('takeaway');
   const [tableNumber, setTableNumber] = useState('');
   const [partySize, setPartySize] = useState('');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [deliveryInstructions, setDeliveryInstructions] = useState('');
   const [fulfillmentLabel, setFulfillmentLabel] = useState('ASAP (~20 min)');
   const [paymentMethod, setPaymentMethod] = useState('card_on_counter');
   const [customerName, setCustomerName] = useState('');
@@ -66,12 +73,30 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
   const trackerOpenRef = useRef(false);
   const [refreshingOrder, setRefreshingOrder] = useState(false);
 
+  const [storefrontOffers, setStorefrontOffers] = useState([]);
+  const [promoCode, setPromoCode] = useState('');
+  const [offerStatus, setOfferStatus] = useState(null);
+
+  const [loyaltyModalOpen, setLoyaltyModalOpen] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('join') === 'vip';
+  });
+  const [loyaltyForm, setLoyaltyForm] = useState({
+    name: '',
+    phone: '',
+    email: '',
+    birthday: '',
+  });
+  const [loyaltyBusy, setLoyaltyBusy] = useState(false);
+  const [loyaltyError, setLoyaltyError] = useState('');
+  const [loyaltySuccess, setLoyaltySuccess] = useState(false);
+
   const loadStorefrontData = async () => {
     if (!supabase) {
       setLoading(false);
       return;
     }
-    const [settingsRes, menuRes, groupsRes, optionsRes] = await Promise.all([
+    const [settingsRes, menuRes, groupsRes, optionsRes, offersRes] = await Promise.all([
       supabase.from('restaurant_settings').select('*').eq('id', 1).single(),
       supabase
         .from('menu_items')
@@ -80,13 +105,26 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
         .order('sort_order', { ascending: true }),
       supabase.from('addon_groups').select('*').order('sort_order', { ascending: true }),
       supabase.from('addon_options').select('*').order('sort_order', { ascending: true }),
+      supabase
+        .from('offers')
+        .select('*')
+        .eq('is_active', true)
+        .eq('show_on_storefront', true)
+        .order('priority', { ascending: true }),
     ]);
     if (!settingsRes.error && settingsRes.data) setSettings(settingsRes.data);
     if (!menuRes.error && menuRes.data) setMenuItems(menuRes.data);
     if (!groupsRes.error && groupsRes.data) setAddonGroups(groupsRes.data);
     if (!optionsRes.error && optionsRes.data) setAddonOptions(optionsRes.data);
+    if (!offersRes.error && offersRes.data) setStorefrontOffers(offersRes.data);
     setLoading(false);
   };
+
+  useEffect(() => {
+    if (orderType === 'delivery' && settings?.delivery_enabled === false) {
+      setOrderType('takeaway');
+    }
+  }, [orderType, settings?.delivery_enabled]);
 
   useEffect(() => {
     if (!supabase) {
@@ -254,8 +292,35 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
     const addonsSum = (l.addons || []).reduce((a, o) => a + o.price_cents, 0);
     return sum + (l.item.price_cents + addonsSum) * l.quantity;
   }, 0);
+  const bestOfferDiscountCents = offerStatus?.best_offer
+    ? Math.max(0, Math.min(subtotalCents, Number(offerStatus.best_offer.discount_cents || 0)))
+    : 0;
+  const deliveryFeeCents =
+    orderType === 'delivery'
+      ? settings?.free_delivery_above_cents != null &&
+        subtotalCents >= settings.free_delivery_above_cents
+        ? 0
+        : settings?.delivery_fee_cents ?? 499
+      : 0;
+  const netSubtotalCents = Math.max(0, subtotalCents - bestOfferDiscountCents);
+  const netTaxableCents = netSubtotalCents + deliveryFeeCents;
   const totalWithTaxCents =
-    subtotalCents + calculateTaxCents(subtotalCents, settings?.tax_rate_bps ?? 500);
+    netTaxableCents + calculateTaxCents(netTaxableCents, settings?.tax_rate_bps ?? 500);
+
+  useEffect(() => {
+    if (!supabase) return undefined;
+    const timer = setTimeout(async () => {
+      const { data, error } = await supabase.rpc('check_customer_offers', {
+        p_phone: customerPhone || null,
+        p_email: customerEmail || null,
+        p_subtotal_cents: subtotalCents,
+        p_order_type: orderType,
+        p_promo_code: promoCode || null,
+      });
+      if (!error && data) setOfferStatus(data);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [customerPhone, customerEmail, subtotalCents, orderType, promoCode, trackedOrder?.status]);
 
   const fulfillmentSlots = useMemo(
     () => buildTodayPickupSlots(settings?.timezone || 'America/Vancouver'),
@@ -330,6 +395,10 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
         p_customer_email: customerEmail || null,
         p_fulfillment_label: fulfillmentLabel,
         p_party_size: Number.isFinite(parsedParty) ? parsedParty : null,
+        p_promo_code: promoCode || null,
+        p_offer_id: offerStatus?.best_offer?.id || null,
+        p_delivery_address: orderType === 'delivery' ? deliveryAddress : null,
+        p_delivery_instructions: orderType === 'delivery' ? deliveryInstructions : null,
       });
 
       if (error) {
@@ -349,12 +418,35 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
       setTrackerOpen(true);
       setMobileCartOpen(false);
       setCartLines([]);
+      setPromoCode('');
       setSpecialInstructions('');
     } catch (err) {
       setErrorMessage(err?.message || 'Unexpected error placing order.');
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleJoinLoyalty = async (e) => {
+    e.preventDefault();
+    if (!supabase) return;
+    setLoyaltyBusy(true);
+    setLoyaltyError('');
+    const { error } = await supabase.rpc('join_loyalty_club', {
+      p_name: loyaltyForm.name,
+      p_phone: loyaltyForm.phone,
+      p_email: loyaltyForm.email,
+      p_birthday: loyaltyForm.birthday || null,
+    });
+    setLoyaltyBusy(false);
+    if (error) {
+      setLoyaltyError(error.message || 'Please check your details and try again.');
+      return;
+    }
+    setCustomerName((prev) => prev || loyaltyForm.name);
+    setCustomerPhone((prev) => prev || loyaltyForm.phone);
+    setCustomerEmail((prev) => prev || loyaltyForm.email);
+    setLoyaltySuccess(true);
   };
 
   const isAccepting = settings?.is_accepting_orders !== false;
@@ -464,50 +556,54 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
         <div className="absolute inset-0 bg-gradient-to-r from-[#120C09] via-[#120C09]/90 to-[#120C09]/65" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#120C09] via-transparent to-[#120C09]/40" />
 
-        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:py-16">
+        <div className="relative mx-auto grid max-w-7xl items-center gap-6 px-4 py-6 sm:gap-10 sm:px-6 sm:py-12 lg:grid-cols-12 lg:py-16">
           <div className="lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-amberbavaria-500/35 bg-cocoa-900/90 px-3.5 py-1.5 text-xs font-semibold text-amberbavaria-400">
+            <div className="inline-flex items-center gap-2 rounded-full border border-amberbavaria-500/35 bg-cocoa-900/90 px-3 py-1 text-[11px] font-semibold text-amberbavaria-400 sm:px-3.5 sm:py-1.5 sm:text-xs">
               <span
                 className={`h-2 w-2 rounded-full ${
                   isAccepting ? 'bg-pine-500 animate-pulse' : 'bg-crimson'
                 }`}
               />
               {isAccepting
-                ? `Kitchen Open · Direct Orders Ready in ~${settings?.estimated_prep_minutes || 20} min`
+                ? `Open · Ready in ~${settings?.estimated_prep_minutes || 20} min`
                 : 'Online Orders Temporarily Paused'}
             </div>
 
-            <h1 className="mt-5 font-display text-4xl font-bold leading-[1.1] tracking-tight text-cream sm:text-5xl lg:text-6xl">
+            <h1 className="mt-3 font-display text-2xl font-bold leading-[1.12] tracking-tight text-cream sm:mt-5 sm:text-5xl lg:text-6xl">
               Handmade Bavarian Schnitzels,{' '}
               <span className="italic text-amberbavaria-400">Served Schnappy.</span>
             </h1>
 
-            <p className="mt-4 max-w-xl text-sm leading-relaxed text-almond sm:text-base">
-              An Abbotsford &amp; Fraser Valley tradition crafted fresh from scratch—hand-pounded
-              cutlets, house mushroom &amp; hunter gravies, and coated crunchy fries. Order direct
-              for <strong className="text-cream">Pickup</strong> or{' '}
-              <strong className="text-cream">Dine-In</strong> and pay by cash or card at the
-              counter.
+            <p className="mt-2.5 max-w-xl text-xs leading-relaxed text-almond sm:mt-4 sm:text-base">
+              Hand-pounded cutlets, house hunter gravies, and coated fries in Abbotsford. Order
+              direct for <strong className="text-cream">Pickup</strong>,{' '}
+              <strong className="text-cream">Dine-In</strong>, or{' '}
+              <strong className="text-cream">Delivery</strong> — pay cash or card at counter or door.
             </p>
 
-            <div className="mt-7 flex flex-wrap items-center gap-3.5">
+            <div className="mt-4 flex flex-wrap items-center gap-2.5 sm:mt-7 sm:gap-3.5">
               <a
                 href="#menu"
-                className="inline-flex items-center gap-2 rounded-xl bg-amberbavaria-500 px-6 py-3.5 text-sm font-bold text-cocoa-950 shadow-lg transition hover:bg-amberbavaria-400"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amberbavaria-500 px-4 py-2.5 text-xs font-bold text-cocoa-950 shadow-lg transition hover:bg-amberbavaria-400 sm:gap-2 sm:px-6 sm:py-3.5 sm:text-sm"
               >
                 Explore Menu &amp; Order
-                <ArrowDown className="h-4 w-4" />
+                <ArrowDown className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </a>
-              <a
-                href={telHref}
-                className="inline-flex items-center gap-2 rounded-xl border border-cocoa-600 bg-cocoa-900/80 px-5 py-3.5 text-sm font-semibold text-cream transition hover:border-amberbavaria-500 hover:text-amberbavaria-400"
+              <button
+                type="button"
+                onClick={() => {
+                  setLoyaltySuccess(false);
+                  setLoyaltyError('');
+                  setLoyaltyModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amberbavaria-500/45 bg-cocoa-900/90 px-4 py-2.5 text-xs font-bold text-amberbavaria-400 transition hover:bg-amberbavaria-500 hover:text-cocoa-950 sm:px-5 sm:py-3.5 sm:text-sm"
               >
-                <Phone className="h-4 w-4 text-amberbavaria-400" />
-                Call {displayPhone}
-              </a>
+                <Gift className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                Join Loyalty Rewards
+              </button>
             </div>
 
-            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-almond">
+            <div className="mt-4 hidden flex-wrap items-center gap-x-6 gap-y-2 text-xs text-almond sm:mt-7 sm:flex">
               <span className="inline-flex items-center gap-1.5">
                 <MapPin className="h-3.5 w-3.5 text-amberbavaria-400" />
                 {settings?.address || '4-33324 South Fraser Way, Abbotsford, BC V2S 2B4'}
@@ -555,15 +651,53 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
 
       <div className="bavarian-divider h-1.5 w-full opacity-75" />
 
-      {/* FEATURED BAVARIAN DELICACIES */}
+      {/* ACTIVE LOYALTY & OFFERS STRIP */}
+      {storefrontOffers.length > 0 && (
+        <section className="border-b border-cocoa-700/80 bg-cocoa-900/70">
+          <div className="mx-auto flex max-w-7xl items-center gap-2.5 overflow-x-auto px-4 py-3 sm:px-6">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amberbavaria-500/20 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amberbavaria-400">
+              <Sparkles className="h-3 w-3" />
+              Live Offers
+            </span>
+            {storefrontOffers.map((offer) => (
+              <div
+                key={offer.id}
+                className="flex shrink-0 items-center gap-2 rounded-xl border border-cocoa-700 bg-cocoa-950/90 px-3 py-1.5 text-xs"
+              >
+                <Gift className="h-3.5 w-3.5 shrink-0 text-amberbavaria-400" />
+                <span className="font-semibold text-cream">{offer.title}</span>
+                {offer.activation_mode === 'code' && offer.promo_code ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPromoCode(offer.promo_code);
+                      if (window.innerWidth < 1024) setMobileCartOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md border border-amberbavaria-500/40 bg-amberbavaria-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amberbavaria-400 hover:bg-amberbavaria-500 hover:text-cocoa-950"
+                  >
+                    <Tag className="h-2.5 w-2.5" />
+                    {offer.promo_code}
+                  </button>
+                ) : (
+                  <span className="rounded-md bg-pine-500/15 px-1.5 py-0.5 text-[10px] font-bold text-pine-500">
+                    Auto
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* FEATURED BAVARIAN DELICACIES (Uber Eats 2-col tiles on mobile) */}
       {featuredItems.length > 0 && (
-        <section id="featured" className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+        <section id="featured" className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
+          <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-amberbavaria-400">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-amberbavaria-400 sm:text-xs">
                 Guest Favourites
               </p>
-              <h2 className="mt-1 font-display text-2xl font-bold text-cream sm:text-3xl">
+              <h2 className="mt-0.5 font-display text-xl font-bold text-cream sm:mt-1 sm:text-3xl">
                 Featured Bavarian Delicacies
               </h2>
             </div>
@@ -571,18 +705,22 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
               href="#menu"
               className="text-xs font-bold uppercase tracking-wider text-amberbavaria-400 hover:underline"
             >
-              View Full Menu &rarr;
+              Full Menu &rarr;
             </a>
           </div>
 
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:mt-6 sm:gap-4 lg:grid-cols-4">
             {featuredItems.map((item) => (
               <div
                 key={item.id}
-                className="group flex flex-col overflow-hidden rounded-2xl border border-cocoa-700 bg-cocoa-900 transition hover:border-amberbavaria-500/60"
+                className="group flex flex-col overflow-hidden rounded-xl border border-cocoa-700 bg-cocoa-900 transition hover:border-amberbavaria-500/60 sm:rounded-2xl"
               >
                 {item.image_url && (
-                  <div className="relative aspect-[4/3] overflow-hidden bg-cocoa-950">
+                  <button
+                    type="button"
+                    onClick={() => setCustomizingItem(item)}
+                    className="relative aspect-[4/3] overflow-hidden bg-cocoa-950 text-left"
+                  >
                     <img
                       src={item.image_url}
                       alt={item.name}
@@ -590,26 +728,45 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
                       className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-cocoa-900 via-transparent to-transparent" />
-                  </div>
+                    <span className="absolute bottom-1.5 right-1.5 rounded-lg bg-cocoa-950/90 px-2 py-0.5 text-[11px] font-bold tabular-nums text-amberbavaria-400 ring-1 ring-amberbavaria-500/35 sm:hidden">
+                      {formatCAD(item.price_cents)}
+                    </span>
+                  </button>
                 )}
-                <div className="flex flex-1 flex-col justify-between p-4">
+                <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-4">
                   <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-display text-base font-bold text-cream">{item.name}</h3>
-                      <span className="shrink-0 text-sm font-bold tabular-nums text-amberbavaria-400">
+                    <div className="flex items-start justify-between gap-1.5 sm:gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setCustomizingItem(item)}
+                        className="flex-1 text-left"
+                      >
+                        <h3 className="font-display text-[13px] font-bold leading-snug text-cream line-clamp-2 sm:text-base">
+                          {item.name}
+                        </h3>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCustomizingItem(item)}
+                        aria-label={`Details for ${item.name}`}
+                        className="mt-0.5 shrink-0 rounded-full p-0.5 text-almond/75 hover:text-amberbavaria-400 sm:hidden"
+                      >
+                        <Info className="h-3.5 w-3.5" />
+                      </button>
+                      <span className="hidden shrink-0 text-sm font-bold tabular-nums text-amberbavaria-400 sm:inline">
                         {formatCAD(item.price_cents)}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-almond line-clamp-2">
+                    <p className="mt-1.5 hidden text-xs leading-relaxed text-almond line-clamp-2 sm:block">
                       {item.description}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleItemClick(item)}
-                    className="mt-4 w-full rounded-xl border border-amberbavaria-500/40 bg-cocoa-950 py-2 text-xs font-bold text-amberbavaria-400 transition hover:bg-amberbavaria-500 hover:text-cocoa-950"
+                    className="mt-2.5 w-full rounded-lg border border-amberbavaria-500/40 bg-cocoa-950 py-1.5 text-[11px] font-bold text-amberbavaria-400 transition hover:bg-amberbavaria-500 hover:text-cocoa-950 sm:mt-4 sm:rounded-xl sm:py-2 sm:text-xs"
                   >
-                    Order Now
+                    + Order Now
                   </button>
                 </div>
               </div>
@@ -653,6 +810,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
                 cartQuantityByItemId={cartQuantityByItemId}
                 addonGroupsById={addonGroupsById}
                 onItemClick={handleItemClick}
+                onInspectItem={(item) => setCustomizingItem(item)}
               />
             </div>
 
@@ -666,6 +824,10 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
                 onTableNumberChange={setTableNumber}
                 partySize={partySize}
                 onPartySizeChange={setPartySize}
+                deliveryAddress={deliveryAddress}
+                onDeliveryAddressChange={setDeliveryAddress}
+                deliveryInstructions={deliveryInstructions}
+                onDeliveryInstructionsChange={setDeliveryInstructions}
                 fulfillmentSlots={fulfillmentSlots}
                 fulfillmentLabel={fulfillmentLabel}
                 onFulfillmentChange={setFulfillmentLabel}
@@ -679,6 +841,9 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
                 onCustomerEmailChange={setCustomerEmail}
                 specialInstructions={specialInstructions}
                 onSpecialInstructionsChange={setSpecialInstructions}
+                promoCode={promoCode}
+                onApplyPromoCode={setPromoCode}
+                offerStatus={offerStatus}
                 onIncrementLine={handleIncrementLine}
                 onDecrementLine={handleDecrementLine}
                 onClearCart={() => setCartLines([])}
@@ -788,7 +953,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
             <div>
               <h3 className="font-display text-base font-bold text-cream">Direct Ordering</h3>
               <p className="mt-2">
-                Pickup &amp; Dine-In · Pay by Cash or Card at Counter · {settings?.tax_label || 'GST (5%)'}
+                Pickup · Dine-In · Delivery · Cash or Card · {settings?.tax_label || 'GST (5%)'}
               </p>
             </div>
             <div className="mt-4 flex items-center justify-between border-t border-cocoa-800 pt-3">
@@ -845,6 +1010,10 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
               onTableNumberChange={setTableNumber}
               partySize={partySize}
               onPartySizeChange={setPartySize}
+              deliveryAddress={deliveryAddress}
+              onDeliveryAddressChange={setDeliveryAddress}
+              deliveryInstructions={deliveryInstructions}
+              onDeliveryInstructionsChange={setDeliveryInstructions}
               fulfillmentSlots={fulfillmentSlots}
               fulfillmentLabel={fulfillmentLabel}
               onFulfillmentChange={setFulfillmentLabel}
@@ -858,6 +1027,9 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
               onCustomerEmailChange={setCustomerEmail}
               specialInstructions={specialInstructions}
               onSpecialInstructionsChange={setSpecialInstructions}
+              promoCode={promoCode}
+              onApplyPromoCode={setPromoCode}
+              offerStatus={offerStatus}
               onIncrementLine={handleIncrementLine}
               onDecrementLine={handleDecrementLine}
               onClearCart={() => setCartLines([])}
@@ -890,6 +1062,103 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
           onRefresh={() => fetchTrackedOrder(trackingCredentials)}
           refreshing={refreshingOrder}
         />
+      )}
+
+      {/* Loyalty / VIP Club Sign-Up Modal */}
+      {loyaltyModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="relative w-full max-w-md rounded-3xl border border-cocoa-700 bg-cocoa-900 p-6 text-cream shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setLoyaltyModalOpen(false)}
+              className="absolute right-4 top-4 rounded-full p-2 text-almond hover:bg-cocoa-800 hover:text-cream"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amberbavaria-500/20 text-amberbavaria-400">
+                <Gift className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="font-display text-xl font-bold text-cream">
+                  Schnitzelz Loyalty &amp; VIP Club
+                </h3>
+                <p className="text-xs text-almond">
+                  Collect stamps every order &amp; get direct member promos
+                </p>
+              </div>
+            </div>
+
+            {loyaltySuccess ? (
+              <div className="mt-5 space-y-4 rounded-2xl border border-pine-500/40 bg-pine-500/15 p-5 text-center">
+                <CheckCircle2 className="mx-auto h-10 w-10 text-pine-500" />
+                <div>
+                  <p className="font-bold text-cream">You&apos;re in the VIP Club!</p>
+                  <p className="mt-1 text-xs text-almond">
+                    Use the same phone number at checkout anytime to automatically track loyalty
+                    rewards and receive special Bavarian deals.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLoyaltyModalOpen(false)}
+                  className="w-full rounded-xl bg-amberbavaria-500 py-2.5 text-xs font-bold text-cocoa-950 hover:bg-amberbavaria-400"
+                >
+                  Browse Menu &amp; Order
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleJoinLoyalty} className="mt-5 space-y-3">
+                <input
+                  type="text"
+                  required
+                  value={loyaltyForm.name}
+                  onChange={(e) => setLoyaltyForm({ ...loyaltyForm, name: e.target.value })}
+                  placeholder="Full name *"
+                  className="w-full rounded-xl border border-cocoa-700 bg-cocoa-950 px-3.5 py-2.5 text-sm text-cream placeholder:text-almond/45 focus:border-amberbavaria-500 focus:outline-none"
+                />
+                <input
+                  type="tel"
+                  required
+                  value={loyaltyForm.phone}
+                  onChange={(e) => setLoyaltyForm({ ...loyaltyForm, phone: e.target.value })}
+                  placeholder="Mobile phone (for stamp tracking) *"
+                  className="w-full rounded-xl border border-cocoa-700 bg-cocoa-950 px-3.5 py-2.5 text-sm text-cream placeholder:text-almond/45 focus:border-amberbavaria-500 focus:outline-none"
+                />
+                <input
+                  type="email"
+                  required
+                  value={loyaltyForm.email}
+                  onChange={(e) => setLoyaltyForm({ ...loyaltyForm, email: e.target.value })}
+                  placeholder="Email address (for exclusive offers) *"
+                  className="w-full rounded-xl border border-cocoa-700 bg-cocoa-950 px-3.5 py-2.5 text-sm text-cream placeholder:text-almond/45 focus:border-amberbavaria-500 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={loyaltyForm.birthday}
+                  onChange={(e) => setLoyaltyForm({ ...loyaltyForm, birthday: e.target.value })}
+                  placeholder="Birthday month/day (optional, e.g. May 14)"
+                  className="w-full rounded-xl border border-cocoa-700 bg-cocoa-950 px-3.5 py-2.5 text-sm text-cream placeholder:text-almond/45 focus:border-amberbavaria-500 focus:outline-none"
+                />
+
+                {loyaltyError && (
+                  <p className="rounded-xl border border-crimson/40 bg-crimson/10 p-2.5 text-xs text-red-300">
+                    {loyaltyError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loyaltyBusy}
+                  className="w-full rounded-xl bg-amberbavaria-500 py-3 text-sm font-bold text-cocoa-950 hover:bg-amberbavaria-400 disabled:opacity-60"
+                >
+                  {loyaltyBusy ? 'Joining...' : 'Join Loyalty Club (Free)'}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

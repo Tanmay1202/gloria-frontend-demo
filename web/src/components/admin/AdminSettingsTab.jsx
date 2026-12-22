@@ -33,6 +33,13 @@ export default function AdminSettingsTab({ settings, onSaved }) {
     timezone: settings?.timezone || 'America/Vancouver',
     estimated_prep_minutes: settings?.estimated_prep_minutes ?? 20,
     is_accepting_orders: settings?.is_accepting_orders !== false,
+    delivery_enabled: settings?.delivery_enabled !== false,
+    delivery_fee_dollars: ((settings?.delivery_fee_cents ?? 499) / 100).toFixed(2),
+    delivery_min_dollars: ((settings?.delivery_min_order_cents ?? 2000) / 100).toFixed(2),
+    free_delivery_dollars:
+      settings?.free_delivery_above_cents != null
+        ? (settings.free_delivery_above_cents / 100).toFixed(2)
+        : '',
     opening_hours: settings?.opening_hours || {},
   }));
   const [saving, setSaving] = useState(false);
@@ -68,6 +75,18 @@ export default function AdminSettingsTab({ settings, onSaved }) {
         timezone: form.timezone,
         estimated_prep_minutes: Number(form.estimated_prep_minutes) || 20,
         is_accepting_orders: form.is_accepting_orders,
+        delivery_enabled: Boolean(form.delivery_enabled),
+        delivery_fee_cents: Math.max(
+          0,
+          Math.round(Number.parseFloat(form.delivery_fee_dollars || '0') * 100)
+        ),
+        delivery_min_order_cents: Math.max(
+          0,
+          Math.round(Number.parseFloat(form.delivery_min_dollars || '0') * 100)
+        ),
+        free_delivery_above_cents: form.free_delivery_dollars
+          ? Math.max(0, Math.round(Number.parseFloat(form.free_delivery_dollars) * 100))
+          : null,
         opening_hours: form.opening_hours,
       })
       .eq('id', 1)
@@ -202,6 +221,68 @@ export default function AdminSettingsTab({ settings, onSaved }) {
             />
             {form.is_accepting_orders ? 'OPEN' : 'PAUSED'}
           </label>
+        </div>
+      </div>
+
+      {/* Delivery Configuration */}
+      <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-ink">Delivery Settings</h2>
+            <p className="text-xs text-muted">
+              Control delivery availability, flat fee, minimum order, and free delivery threshold on checkout.
+            </p>
+          </div>
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-ink">
+            <input
+              type="checkbox"
+              checked={form.delivery_enabled}
+              onChange={(e) => setForm({ ...form, delivery_enabled: e.target.checked })}
+              className="h-5 w-5 rounded border-stone-300 text-pine-500"
+            />
+            {form.delivery_enabled ? 'DELIVERY ON' : 'DELIVERY OFF'}
+          </label>
+        </div>
+
+        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+          <div>
+            <label className="block text-xs font-semibold text-muted">Delivery Fee (CAD $)</label>
+            <input
+              type="number"
+              step="0.50"
+              min="0"
+              value={form.delivery_fee_dollars}
+              onChange={(e) => setForm({ ...form, delivery_fee_dollars: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-sm focus:border-gloria-500 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-muted">
+              Minimum Order for Delivery (CAD $)
+            </label>
+            <input
+              type="number"
+              step="1.00"
+              min="0"
+              value={form.delivery_min_dollars}
+              onChange={(e) => setForm({ ...form, delivery_min_dollars: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-sm focus:border-gloria-500 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-muted">
+              Free Delivery Over (CAD $, Optional)
+            </label>
+            <input
+              type="number"
+              step="1.00"
+              min="0"
+              placeholder="Always charge flat fee"
+              value={form.free_delivery_dollars}
+              onChange={(e) => setForm({ ...form, free_delivery_dollars: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-sm focus:border-gloria-500 focus:outline-none"
+            />
+          </div>
         </div>
       </div>
 

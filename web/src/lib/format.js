@@ -52,12 +52,15 @@ export function formatGloriaDateTime(isoString, timezone = 'America/Vancouver') 
   }
 }
 
-export function formatOrderTypeLabel(orderType, tableNumber, partySize) {
+export function formatOrderTypeLabel(orderType, tableNumber, partySize, deliveryAddress) {
   if (orderType === 'dine_in') {
     const parts = ['Dine-In'];
     if (tableNumber) parts.push(`Table ${tableNumber}`);
     if (partySize) parts.push(`${partySize} guests`);
     return parts.join(' · ');
+  }
+  if (orderType === 'delivery') {
+    return deliveryAddress ? `Delivery · ${deliveryAddress}` : 'Delivery';
   }
   return 'Pickup (Takeaway)';
 }
@@ -66,18 +69,31 @@ export function formatGloriaOrderPill(orderType, tableNumber) {
   if (orderType === 'dine_in') {
     return tableNumber ? `DINE-IN · TABLE ${tableNumber}`.toUpperCase() : 'DINE-IN';
   }
+  if (orderType === 'delivery') {
+    return 'DELIVERY';
+  }
   return 'PICKUP';
 }
 
 export function formatPaymentMethodLabel(paymentMethod, orderType = 'takeaway') {
-  const counterLabel = orderType === 'dine_in' ? 'Counter' : 'Pickup Counter';
-  if (paymentMethod === 'cash_on_counter') return `Cash at ${counterLabel}`;
-  if (paymentMethod === 'card_on_counter') return `Card at ${counterLabel}`;
+  const target =
+    orderType === 'delivery'
+      ? 'on Delivery'
+      : orderType === 'dine_in'
+        ? 'at Counter'
+        : 'at Pickup Counter';
+  if (paymentMethod === 'cash_on_counter') return `Cash ${target}`;
+  if (paymentMethod === 'card_on_counter') return `Card ${target}`;
   return paymentMethod;
 }
 
 export function formatGloriaPaymentPill(paymentMethod, orderType = 'takeaway') {
-  const suffix = orderType === 'dine_in' ? 'AT COUNTER' : 'AT PICKUP COUNTER';
+  const suffix =
+    orderType === 'delivery'
+      ? 'ON DELIVERY'
+      : orderType === 'dine_in'
+        ? 'AT COUNTER'
+        : 'AT PICKUP COUNTER';
   if (paymentMethod === 'cash_on_counter') return `CASH ${suffix}`;
   if (paymentMethod === 'card_on_counter') return `CARD ${suffix}`;
   return (paymentMethod || '').toUpperCase();
@@ -111,22 +127,3 @@ export function buildTodayPickupSlots(timezone = 'America/Vancouver') {
   return slots;
 }
 
-export function downloadCsv(filename, headers, rows) {
-  const escapeCell = (val) => {
-    const s = val == null ? '' : String(val);
-    if (s.includes('"') || s.includes(',') || s.includes('\n')) {
-      return `"${s.replace(/"/g, '""')}"`;
-    }
-    return s;
-  };
-  const lines = [headers.map(escapeCell).join(','), ...rows.map((r) => r.map(escapeCell).join(','))];
-  const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-}

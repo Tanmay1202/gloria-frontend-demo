@@ -35,6 +35,9 @@ data class RestaurantOrder(
     @SerialName("order_code") val orderCode: String,
     @SerialName("order_type") val orderType: String,
     @SerialName("table_number") val tableNumber: String? = null,
+    @SerialName("delivery_address") val deliveryAddress: String? = null,
+    @SerialName("delivery_instructions") val deliveryInstructions: String? = null,
+    @SerialName("delivery_fee_cents") val deliveryFeeCents: Int = 0,
     @SerialName("payment_method") val paymentMethod: String,
     @SerialName("payment_status") val paymentStatus: String = "unpaid_counter",
     val status: String,
@@ -48,6 +51,8 @@ data class RestaurantOrder(
     @SerialName("special_instructions") val specialInstructions: String? = null,
     @SerialName("items_json") val itemsJson: List<OrderItemLine> = emptyList(),
     @SerialName("subtotal_cents") val subtotalCents: Int = 0,
+    @SerialName("discount_cents") val discountCents: Int = 0,
+    @SerialName("applied_offer_title") val appliedOfferTitle: String? = null,
     @SerialName("tax_cents") val taxCents: Int = 0,
     @SerialName("total_cents") val totalCents: Int = 0,
     @SerialName("tax_label") val taxLabel: String = "GST (5%)",
@@ -118,6 +123,7 @@ data class EndOfDayReport(
     @SerialName("card_cents") val cardCents: Long = 0,
     @SerialName("pickup_count") val pickupCount: Int = 0,
     @SerialName("dine_in_count") val dineInCount: Int = 0,
+    @SerialName("delivery_count") val deliveryCount: Int = 0,
     @SerialName("delivery_fees_cents") val deliveryFeesCents: Long = 0,
     @SerialName("tips_cents") val tipsCents: Long = 0,
     @SerialName("other_fees_cents") val otherFeesCents: Long = 0
@@ -224,16 +230,22 @@ object CanadianFormat {
     }
 
     fun orderTypePill(order: RestaurantOrder): String {
-        return if (order.orderType == "dine_in") {
-            if (!order.tableNumber.isNullOrBlank()) "DINE-IN · TABLE ${order.tableNumber}".uppercase()
-            else "DINE-IN"
-        } else {
-            "PICKUP"
+        return when (order.orderType) {
+            "dine_in" -> {
+                if (!order.tableNumber.isNullOrBlank()) "DINE-IN · TABLE ${order.tableNumber}".uppercase()
+                else "DINE-IN"
+            }
+            "delivery" -> "DELIVERY"
+            else -> "PICKUP"
         }
     }
 
     fun paymentMethodPill(order: RestaurantOrder): String {
-        val suffix = if (order.orderType == "dine_in") "AT COUNTER" else "AT PICKUP COUNTER"
+        val suffix = when (order.orderType) {
+            "delivery" -> "ON DELIVERY"
+            "dine_in" -> "AT COUNTER"
+            else -> "AT PICKUP COUNTER"
+        }
         return when (order.paymentMethod) {
             "cash_on_counter" -> "CASH $suffix"
             "card_on_counter" -> "CARD $suffix"

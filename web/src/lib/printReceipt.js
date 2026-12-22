@@ -79,6 +79,8 @@ export function printOrderReceipt(order, settings) {
   <div class="kv"><span>Placed:</span><span>${esc(formatGloriaDateTime(order.created_at, tz))}</span></div>
   <div class="kv"><span>Fulfillment:</span><span>${esc(order.fulfillment_label || 'ASAP')}</span></div>
   ${order.table_number ? `<div class="kv"><span>Table:</span><span>${esc(order.table_number)}</span></div>` : ''}
+  ${order.order_type === 'delivery' && order.delivery_address ? `<div style="margin-top:4px;"><strong>Delivery To:</strong> ${esc(order.delivery_address)}</div>` : ''}
+  ${order.order_type === 'delivery' && order.delivery_instructions ? `<div class="muted">Driver Note: ${esc(order.delivery_instructions)}</div>` : ''}
   <div class="hr"></div>
   <div><strong>${esc(order.customer_name)}</strong> ${order.customer_order_number === 1 ? '(1st order)' : `(Order #${order.customer_order_number})`}</div>
   <div>${esc(order.customer_phone)}</div>
@@ -88,6 +90,18 @@ export function printOrderReceipt(order, settings) {
   ${linesHtml}
   <div class="hr"></div>
   <div class="kv"><span>Sub-Total:</span><span>${esc(formatCAD(order.subtotal_cents))}</span></div>
+  ${
+    Number(order.discount_cents || 0) > 0
+      ? `<div class="kv"><span>${esc(order.applied_offer_title || 'Offer Discount')}:</span><span>-${esc(formatCAD(order.discount_cents))}</span></div>`
+      : order.applied_offer_title
+        ? `<div class="kv"><span>Reward Applied:</span><span>${esc(order.applied_offer_title)}</span></div>`
+        : ''
+  }
+  ${
+    order.order_type === 'delivery'
+      ? `<div class="kv"><span>Delivery Fee:</span><span>${Number(order.delivery_fee_cents || 0) > 0 ? esc(formatCAD(order.delivery_fee_cents)) : 'FREE'}</span></div>`
+      : ''
+  }
   <div class="kv"><span>${esc(order.tax_label || 'GST (5%)')}:</span><span>${esc(formatCAD(order.tax_cents))}</span></div>
   <div class="kv total"><span>TOTAL (CAD):</span><span>${esc(formatCAD(order.total_cents))}</span></div>
   <div class="hr"></div>

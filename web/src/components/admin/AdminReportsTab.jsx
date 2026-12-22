@@ -10,7 +10,8 @@ import {
   Users,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { downloadCsv, formatCAD, formatPlainAmount } from '../../lib/format';
+import { downloadWorkbookXlsx } from '../../lib/excel';
+import { formatCAD, formatPlainAmount } from '../../lib/format';
 
 function getRestaurantTodayIso(tz = 'America/Vancouver') {
   try {
@@ -69,40 +70,99 @@ export default function AdminReportsTab({ orders, settings }) {
     [dailySeries]
   );
 
-  const exportOrdersCsv = () => {
-    const headers = [
-      'Order ID',
-      'Created At',
-      'Status',
-      'Order Type',
-      'Table',
-      'Payment Method',
-      'Payment Status',
-      'Customer Name',
-      'Phone',
-      'Email',
-      'Sub-Total (CAD)',
-      'Tax (CAD)',
-      'Total (CAD)',
-      'Items',
-    ];
-    const rows = orders.map((o) => [
-      o.order_code,
-      o.created_at,
-      o.status,
-      o.order_type,
-      o.table_number || '',
-      o.payment_method,
-      o.payment_status,
-      o.customer_name,
-      o.customer_phone,
-      o.customer_email || '',
-      formatPlainAmount(o.subtotal_cents),
-      formatPlainAmount(o.tax_cents),
-      formatPlainAmount(o.total_cents),
-      (o.items_json || []).map((i) => `${i.quantity}x ${i.name}`).join('; '),
+  const [exportingExcel, setExportingExcel] = useState(false);
+
+  const exportOrdersExcel = async () => {
+    setExportingExcel(true);
+    let exportList = orders;
+    try {
+      const { data, error } = await supabase
+        .from('orders')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(5000);
+      if (!error && Array.isArray(data) && data.length > 0) {
+        exportList = data;
+      }
+    } catch {
+      // fallback to loaded orders
+    }
+    const todayStr = getRestaurantTodayIso(settings?.timezone || 'America/Vancouver');
+    downloadWorkbookXlsx(`schnitzelz-reports-${todayStr}.xlsx`, [
+      {
+        name: 'Orders',
+        headers: [
+          'Order ID',
+          'Created At',
+          'Status',
+          'Order Type',
+          'Table',
+          'Payment Method',
+          'Payment Status',
+          'Customer Name',
+          'Phone',
+          'Email',
+          'Delivery Address',
+          'Offer / Promo',
+          'Sub-Total (CAD)',
+          'Discount (CAD)',
+          'Delivery Fee (CAD)',
+          'Tax (CAD)',
+          'Total (CAD)',
+          'Items',
+        ],
+        rows: exportList.map((o) => [
+          o.order_code,
+          o.created_at,
+          o.status,
+          o.order_type,
+          o.table_number || '',
+          o.payment_method,
+          o.payment_status,
+          o.customer_name,
+          o.customer_phone,
+          o.customer_email || '',
+          o.delivery_address || '',
+          o.applied_offer_title || o.promo_code || '',
+          Number(((o.subtotal_cents || 0) / 100).toFixed(2)),
+          Number(((o.discount_cents || 0) / 100).toFixed(2)),
+          Number(((o.delivery_fee_cents || 0) / 100).toFixed(2)),
+          Number(((o.tax_cents || 0) / 100).toFixed(2)),
+          Number(((o.total_cents || 0) / 100).toFixed(2)),
+          (o.items_json || []).map((i) => `${i.quantity}x ${i.name}`).join('; '),
+        ]),
+        currencyCols: [12, 13, 14, 15, 16],
+      },
+      {
+        name: `Summary (${days}d)`,
+        headers: ['Metric', 'Value'],
+        rows: [
+          ['Period Days', days],
+          ['Total Revenue (CAD)', Number(((summary.total_revenue_cents || 0) / 100).toFixed(2))],
+          ['Tax Collected (CAD)', Number(((summary.total_tax_cents || 0) / 100).toFixed(2))],
+          ['Delivery Fees Collected (CAD)', Number(((summary.delivery_fees_cents || 0) / 100).toFixed(2))],
+          ['Total Orders', summary.total_orders || 0],
+          ['Avg Order Value (CAD)', Number(((summary.avg_order_cents || 0) / 100).toFixed(2))],
+          ['Cash Revenue (CAD)', Number(((summary.cash_revenue_cents || 0) / 100).toFixed(2))],
+          ['Card Revenue (CAD)', Number(((summary.card_revenue_cents || 0) / 100).toFixed(2))],
+          ['Pickup Orders', summary.pickup_orders || 0],
+          ['Dine-In Orders', summary.dine_in_orders || 0],
+          ['Delivery Orders', summary.delivery_orders || 0],
+          ['Unique Customers', summary.unique_customers || 0],
+        ],
+      },
+      {
+        name: 'Top Items',
+        headers: ['Menu Item', 'Qty Sold', 'Revenue (CAD)'],
+        rows: topItems.map((it) => [
+          it.name,
+          Number(it.qty_sold || 0),
+          Number(((it.revenue_cents || 0) / 100).toFixed(2)),
+        ]),
+        currencyCols: [2],
+      },
     ]);
-    downloadCsv(`schnitzelz-orders-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
+    setExportingExcel(false);
   };
 
   const cashTotal = Number(summary.cash_revenue_cents || 0);
@@ -209,9 +269,11 @@ export default function AdminReportsTab({ orders, settings }) {
               </div>
 
               <div className="rounded-xl border border-stone-200 bg-white p-4">
-                <p className="text-xs text-stone-500">Delivery / Other fees (CAD)</p>
-                <p className="mt-2 text-2xl font-bold tabular-nums text-ink">0.00</p>
-                <p className="mt-1 text-xs text-stone-500">with 0.00 Tax included</p>
+                <p className="text-xs text-stone-500">Delivery fees (CAD)</p>
+                <p className="mt-2 text-2xl font-bold tabular-nums text-ink">
+                  {formatPlainAmount(eod?.delivery_fees_cents || 0)}
+                </p>
+                <p className="mt-1 text-xs text-stone-500">Delivery: {eod?.delivery_count ?? 0} orders</p>
               </div>
             </div>
           </div>
@@ -245,11 +307,12 @@ export default function AdminReportsTab({ orders, settings }) {
 
           <button
             type="button"
-            onClick={exportOrdersCsv}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800"
+            disabled={exportingExcel}
+            onClick={exportOrdersExcel}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5" />
-            Export Orders CSV
+            {exportingExcel ? 'Preparing Excel...' : 'Download Excel (.xlsx)'}
           </button>
         </div>
       </div>
@@ -278,7 +341,7 @@ export default function AdminReportsTab({ orders, settings }) {
           icon={Users}
           label="Unique Customers"
           value={String(summary.unique_customers || 0)}
-          sub={`Pickup ${summary.pickup_orders || 0} · Dine-In ${summary.dine_in_orders || 0}`}
+          sub={`Pickup ${summary.pickup_orders || 0} · Dine-In ${summary.dine_in_orders || 0} · Deliv ${summary.delivery_orders || 0}`}
         />
       </div>
 
