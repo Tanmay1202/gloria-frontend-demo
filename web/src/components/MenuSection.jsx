@@ -22,11 +22,11 @@ export default function MenuSection({
   };
 
   return (
-    <section className="space-y-4 sm:space-y-6">
-      {/* Search + Category Filter Bar */}
-      <div className="sticky top-[57px] z-20 rounded-2xl border border-cocoa-700 bg-cocoa-900/95 p-2.5 shadow-xl backdrop-blur-md sm:top-[61px] sm:p-3.5">
+    <section className="min-w-0 space-y-4 sm:space-y-6">
+      {/* Search & Dietary Bar (scrolls naturally so phone viewing area stays open) */}
+      <div className="rounded-2xl border border-cocoa-700 bg-cocoa-900/95 p-2.5 shadow-lg sm:p-3.5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-          <div className="relative flex-1">
+          <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-almond/70" />
             <input
               type="text"
@@ -37,7 +37,7 @@ export default function MenuSection({
             />
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {['V', 'GF'].map((tag) => {
               const active = dietaryFilter === tag;
               return (
@@ -57,8 +57,11 @@ export default function MenuSection({
             })}
           </div>
         </div>
+      </div>
 
-        <div className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5 sm:mt-3 sm:gap-2 sm:pb-1">
+      {/* Slim Sticky Category Pill Bar pinned cleanly below Header with zero overlap */}
+      <div className="sticky top-[56px] z-20 -mx-1 bg-cocoa-950/95 px-1 py-2 backdrop-blur-md sm:top-[64px] sm:py-2.5">
+        <div className="no-scrollbar flex w-full gap-1.5 overflow-x-auto pb-0.5 sm:gap-2">
           {['All', ...categories].map((cat) => {
             const active = activeCategory === cat;
             return (
@@ -66,10 +69,10 @@ export default function MenuSection({
                 key={cat}
                 type="button"
                 onClick={() => onSelectCategory(cat)}
-                className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold tracking-wide transition sm:px-4 sm:py-1.5 sm:text-xs ${
+                className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold tracking-wide transition sm:px-4 sm:text-xs ${
                   active
                     ? 'bg-amberbavaria-500 text-cocoa-950 shadow-sm'
-                    : 'border border-cocoa-700 bg-cocoa-950/60 text-almond hover:border-amberbavaria-500/40 hover:text-cream'
+                    : 'border border-cocoa-700 bg-cocoa-900 text-almond hover:border-amberbavaria-500/40 hover:text-cream'
                 }`}
               >
                 {cat}
@@ -118,7 +121,7 @@ export default function MenuSection({
                       return (
                         <article
                           key={item.id}
-                          className={`group flex flex-col overflow-hidden rounded-xl border bg-cocoa-900 transition sm:rounded-2xl ${
+                          className={`group flex min-w-0 flex-col overflow-hidden rounded-xl border bg-cocoa-900 transition sm:rounded-2xl ${
                             inCartQty > 0
                               ? 'border-amberbavaria-500 ring-1 ring-amberbavaria-500/40 shadow-lg'
                               : 'border-cocoa-700 hover:border-amberbavaria-500/50'

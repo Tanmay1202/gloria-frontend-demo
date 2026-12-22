@@ -269,13 +269,16 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
   }, [menuItems, searchQuery, dietaryFilter]);
 
   const featuredItems = useMemo(() => {
+    const normalize = (s) => String(s || '').replace(/\*+$/, '').trim().toLowerCase();
     const names = [
       "Jack's (Fully Loaded)",
       "Hunter's Schnitzel",
       'Schnitzel Cordon Bleu',
       'Schnitzel Champignon',
     ];
-    const picked = names.map((n) => menuItems.find((m) => m.name === n)).filter(Boolean);
+    const picked = names
+      .map((n) => menuItems.find((m) => normalize(m.name) === normalize(n)))
+      .filter(Boolean);
     return picked.length >= 3 ? picked : menuItems.slice(0, 4);
   }, [menuItems]);
 
@@ -461,15 +464,15 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
   }, [customizingItem, addonGroupsById]);
 
   return (
-    <div className="min-h-screen bg-cocoa-950 text-cream pb-24 lg:pb-0">
+    <div className="min-h-screen w-full overflow-x-clip bg-cocoa-950 text-cream pb-24 lg:pb-0">
       {/* ALWAYS-VISIBLE STICKY HEADER WITH PHONE NUMBER AT ALL TIMES */}
       <header className="sticky top-0 z-40 border-b border-cocoa-700 bg-cocoa-950/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-          <a href="#top" className="flex items-center gap-3 shrink-0">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:h-16 sm:gap-3 sm:px-6">
+          <a href="#top" className="flex min-w-0 shrink-0 items-center gap-2.5">
             <img
               src="/images/schnitzelz/favicon.png"
               alt="Schnitzelz"
-              className="h-9 w-auto rounded-md object-contain"
+              className="h-7 w-auto shrink-0 rounded-md object-contain sm:h-9"
             />
             <span className="hidden text-xs font-medium tracking-wide text-almond sm:inline">
               Abbotsford, BC
@@ -477,21 +480,21 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
           </a>
 
           <nav className="hidden items-center gap-6 text-xs font-semibold uppercase tracking-wider text-almond md:flex">
-            <a href="#featured" className="transition hover:text-amberbavaria-400">
+            <a href="#featured" className="whitespace-nowrap transition hover:text-amberbavaria-400">
               Featured
             </a>
-            <a href="#menu" className="transition hover:text-amberbavaria-400">
+            <a href="#menu" className="whitespace-nowrap transition hover:text-amberbavaria-400">
               Explore Menu
             </a>
-            <a href="#story" className="transition hover:text-amberbavaria-400">
+            <a href="#story" className="whitespace-nowrap transition hover:text-amberbavaria-400">
               Our Story
             </a>
-            <a href="#hours" className="transition hover:text-amberbavaria-400">
+            <a href="#hours" className="whitespace-nowrap transition hover:text-amberbavaria-400">
               Hours &amp; Location
             </a>
           </nav>
 
-          <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             {trackedOrder &&
               trackedOrder.status !== 'completed' &&
               trackedOrder.status !== 'cancelled' && (() => {
@@ -526,7 +529,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
                       fetchTrackedOrder(trackingCredentials);
                     }}
                     title="Track your active order status"
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold text-cream transition ${statusBadge.style}`}
+                    className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-semibold text-cream transition sm:gap-1.5 sm:px-2.5 sm:py-2 sm:text-xs ${statusBadge.style}`}
                   >
                     <span className={`h-2 w-2 shrink-0 rounded-full ${statusBadge.dot}`} />
                     <span className="hidden sm:inline">{statusBadge.label} ·</span>
@@ -535,10 +538,10 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
                 );
               })()}
 
-            {/* Pinned Phone Number Pill — ALWAYS visible across every section & viewport */}
+            {/* Pinned Phone Number Pill — ALWAYS visible single-line across every section & viewport */}
             <a
               href={telHref}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amberbavaria-500/50 bg-amberbavaria-500/15 px-3 py-2 text-xs font-bold tabular-nums text-amberbavaria-400 transition hover:bg-amberbavaria-500 hover:text-cocoa-950"
+              className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-xl border border-amberbavaria-500/50 bg-amberbavaria-500/15 px-2.5 py-1.5 text-[11px] font-bold tabular-nums text-amberbavaria-400 transition hover:bg-amberbavaria-500 hover:text-cocoa-950 sm:gap-1.5 sm:px-3 sm:py-2 sm:text-xs"
             >
               <Phone className="h-3.5 w-3.5 shrink-0" />
               <span>{displayPhone}</span>
@@ -556,8 +559,8 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
         <div className="absolute inset-0 bg-gradient-to-r from-[#120C09] via-[#120C09]/90 to-[#120C09]/65" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#120C09] via-transparent to-[#120C09]/40" />
 
-        <div className="relative mx-auto grid max-w-7xl items-center gap-6 px-4 py-6 sm:gap-10 sm:px-6 sm:py-12 lg:grid-cols-12 lg:py-16">
-          <div className="lg:col-span-7">
+        <div className="relative mx-auto grid max-w-7xl items-center gap-6 px-3.5 py-5 sm:gap-10 sm:px-6 sm:py-12 lg:grid-cols-12 lg:py-16">
+          <div className="min-w-0 lg:col-span-7">
             <div className="inline-flex items-center gap-2 rounded-full border border-amberbavaria-500/35 bg-cocoa-900/90 px-3 py-1 text-[11px] font-semibold text-amberbavaria-400 sm:px-3.5 sm:py-1.5 sm:text-xs">
               <span
                 className={`h-2 w-2 rounded-full ${
@@ -653,8 +656,8 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
 
       {/* ACTIVE LOYALTY & OFFERS STRIP */}
       {storefrontOffers.length > 0 && (
-        <section className="border-b border-cocoa-700/80 bg-cocoa-900/70">
-          <div className="mx-auto flex max-w-7xl items-center gap-2.5 overflow-x-auto px-4 py-3 sm:px-6">
+        <section className="w-full overflow-x-clip border-b border-cocoa-700/80 bg-cocoa-900/70">
+          <div className="no-scrollbar mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-3.5 py-2.5 sm:gap-2.5 sm:px-6 sm:py-3">
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amberbavaria-500/20 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amberbavaria-400">
               <Sparkles className="h-3 w-3" />
               Live Offers
@@ -691,7 +694,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
 
       {/* FEATURED BAVARIAN DELICACIES (Uber Eats 2-col tiles on mobile) */}
       {featuredItems.length > 0 && (
-        <section id="featured" className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
+        <section id="featured" className="mx-auto w-full max-w-7xl px-3.5 py-5 sm:px-6 sm:py-10">
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-widest text-amberbavaria-400 sm:text-xs">
@@ -713,7 +716,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
             {featuredItems.map((item) => (
               <div
                 key={item.id}
-                className="group flex flex-col overflow-hidden rounded-xl border border-cocoa-700 bg-cocoa-900 transition hover:border-amberbavaria-500/60 sm:rounded-2xl"
+                className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-cocoa-700 bg-cocoa-900 transition hover:border-amberbavaria-500/60 sm:rounded-2xl"
               >
                 {item.image_url && (
                   <button
@@ -776,7 +779,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
       )}
 
       {/* MAIN INTERACTIVE ORDERING MENU + STICKY ORDER BAG */}
-      <main id="menu" className="mx-auto max-w-7xl px-4 pt-4 pb-14 sm:px-6">
+      <main id="menu" className="mx-auto w-full max-w-7xl px-3.5 pt-3 pb-14 sm:px-6 sm:pt-4">
         {!isSupabaseConfigured ? (
           <div className="mx-auto max-w-xl rounded-2xl border border-amberbavaria-500/40 bg-cocoa-900 p-6 text-sm text-cream">
             <h3 className="font-display text-lg font-bold">Supabase Environment Variables Missing</h3>
@@ -788,16 +791,16 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
           </div>
         ) : loading ? (
           <div className="grid gap-6 lg:grid-cols-12">
-            <div className="space-y-4 lg:col-span-8">
+            <div className="min-w-0 space-y-4 lg:col-span-8">
               {[1, 2, 3, 4].map((i) => (
                 <div key={i} className="h-36 animate-pulse rounded-2xl bg-cocoa-900" />
               ))}
             </div>
-            <div className="h-96 animate-pulse rounded-2xl bg-cocoa-900 lg:col-span-4" />
+            <div className="hidden h-96 animate-pulse rounded-2xl bg-cocoa-900 lg:col-span-4 lg:block" />
           </div>
         ) : (
           <div className="grid items-start gap-8 lg:grid-cols-12">
-            <div className="lg:col-span-8">
+            <div className="min-w-0 lg:col-span-8">
               <MenuSection
                 items={filteredItems}
                 categories={categories}
@@ -814,7 +817,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
               />
             </div>
 
-            <aside className="hidden lg:sticky lg:top-[76px] lg:col-span-4 lg:block">
+            <aside className="hidden min-w-0 lg:sticky lg:top-[76px] lg:col-span-4 lg:block">
               <OrderPanel
                 settings={settings}
                 cartLines={cartLines}
@@ -859,7 +862,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
       {/* OUR BAVARIAN STORY & FOUNDER SECTION */}
       <section id="story" className="border-t border-cocoa-700 bg-cocoa-900/70">
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12">
-          <div className="lg:col-span-5">
+          <div className="min-w-0 lg:col-span-5">
             <div className="overflow-hidden rounded-3xl border border-cocoa-700 bg-cocoa-950 shadow-2xl">
               <img
                 src="/images/schnitzelz/founder-jack.webp"
@@ -877,7 +880,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
             </div>
           </div>
 
-          <div className="space-y-4 lg:col-span-7">
+          <div className="min-w-0 space-y-4 lg:col-span-7">
             <p className="text-xs font-bold uppercase tracking-widest text-amberbavaria-400">
               Bavarian Roots · Fraser Valley Tradition
             </p>
