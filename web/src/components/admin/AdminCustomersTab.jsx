@@ -110,6 +110,8 @@ export default function AdminCustomersTab({ orders, settings, onNavigatePromotio
   const [crmForm, setCrmForm] = useState(null);
   const [savingCrm, setSavingCrm] = useState(false);
   const [crmSavedToast, setCrmSavedToast] = useState(false);
+  const [crmError, setCrmError] = useState('');
+  const [loadError, setLoadError] = useState(false);
 
   const loadCustomers = useCallback(async () => {
     if (!supabase) return;
@@ -119,6 +121,7 @@ export default function AdminCustomersTab({ orders, settings, onNavigatePromotio
       p_start_date: start,
       p_end_date: end,
     });
+    setLoadError(Boolean(error));
     if (!error && data) {
       setCrmData({
         customers: data.customers || [],
@@ -398,6 +401,8 @@ export default function AdminCustomersTab({ orders, settings, onNavigatePromotio
     e.preventDefault();
     if (!crmForm) return;
     setSavingCrm(true);
+    setCrmError('');
+    setCrmSavedToast(false);
     const { error } = await supabase.from('customer_profiles').upsert({
       phone_key: crmForm.phone_key,
       display_name: crmForm.display_name.trim(),
@@ -411,7 +416,9 @@ export default function AdminCustomersTab({ orders, settings, onNavigatePromotio
       updated_at: new Date().toISOString(),
     });
     setSavingCrm(false);
-    if (!error) {
+    if (error) {
+      setCrmError('Not saved. Please try again.');
+    } else {
       setCrmSavedToast(true);
       loadCustomers();
     }
@@ -443,6 +450,14 @@ export default function AdminCustomersTab({ orders, settings, onNavigatePromotio
 
   return (
     <div className="space-y-5">
+      {loadError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700"
+        >
+          Customers could not be loaded. Check the internet connection and open this page again.
+        </p>
+      )}
       {/* KPI Overview Strip */}
       <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
         <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
@@ -1211,7 +1226,9 @@ export default function AdminCustomersTab({ orders, settings, onNavigatePromotio
                     CRM Profile Saved
                   </span>
                 ) : (
-                  <span />
+                  <span role="alert" className="text-xs font-semibold text-red-700">
+                    {crmError}
+                  </span>
                 )}
                 <button
                   type="submit"

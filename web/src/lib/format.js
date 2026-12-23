@@ -98,32 +98,3 @@ export function formatGloriaPaymentPill(paymentMethod, orderType = 'takeaway') {
   if (paymentMethod === 'card_on_counter') return `CARD ${suffix}`;
   return (paymentMethod || '').toUpperCase();
 }
-
-export function buildTodayPickupSlots(timezone = 'America/Vancouver') {
-  const slots = ['ASAP (~20 min)'];
-  try {
-    const now = new Date();
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: timezone,
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).formatToParts(now);
-    const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? 12);
-    const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
-    let totalMins = Math.ceil((hour * 60 + minute + 30) / 15) * 15;
-    const endMins = 21 * 60 + 30;
-    while (totalMins <= endMins && slots.length < 18) {
-      const h24 = Math.floor(totalMins / 60);
-      const m = totalMins % 60;
-      const suffix = h24 >= 12 ? 'PM' : 'AM';
-      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-      slots.push(`Today - ${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')}${suffix}`);
-      totalMins += 15;
-    }
-  } catch {
-    // Fallback slots only if Intl fails
-  }
-  return slots;
-}
-

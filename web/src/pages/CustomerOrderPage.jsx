@@ -15,11 +15,10 @@ import {
   EggFried,
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import {
-  buildTodayPickupSlots,
-  calculateTaxCents,
-  formatCAD,
-} from '../lib/format';
+import { calculateTaxCents, formatCAD } from '../lib/format';
+import { buildTimeSlots, formatHoursList, prepMinutes, storeStatus } from '../lib/storeHours';
+import { cartLineKey, packCart, requestFor, restoreCart } from '../lib/cart';
+import { useDialog } from '../lib/useDialog';
 import MenuSection from '../components/MenuSection';
 import OrderPanel from '../components/OrderPanel';
 import OrderTrackerModal from '../components/OrderTrackerModal';
@@ -28,18 +27,47 @@ import BearMascot from '../components/BearMascot';
 import { categoryDays, formatDays, isCategoryOpen, todayKey } from '../lib/categoryDays';
 
 const SAVED_ORDER_KEY = 'schnitzelz_last_order';
+const SAVED_CART_KEY = 'schnitzelz_cart';
+const SAVED_REQUEST_KEY = 'schnitzelz_order_request';
 const BREAKFAST_CATEGORY = 'Breakfast Platters';
 
-function buildCartLineKey(itemId, addonOptionIds, notes) {
-  const sortedIds = [...(addonOptionIds || [])].sort().join(',');
-  return `${itemId}::${sortedIds}::${(notes || '').trim()}`;
-}
+const readStorage = (key) => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const readJson = (key) => {
+  try {
+    return JSON.parse(readStorage(key));
+  } catch {
+    return null;
+  }
+};
+
+const writeStorage = (key, value) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Private browsing: the order still works, it just is not remembered
+  }
+};
+
+const FIELD =
+  'mt-1 w-full rounded-xl border border-line bg-cream-50 px-3.5 py-2.5 text-sm text-bark-900 placeholder:text-bark-500/80 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30';
+
+const newRequestId = () =>
+  crypto.randomUUID?.() ??
+  '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) =>
+    (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16)
+  );
 
 export default function CustomerOrderPage({ onNavigateAdmin }) {
   const [settings, setSettings] = useState(null);
   const [allMenuItems, setAllMenuItems] = useState([]);
   const [categorySchedules, setCategorySchedules] = useState([]);
-  const [today, setToday] = useState(() => todayKey());
+  const [now, setNow] = useState(() => new Date());
   const [addonGroups, setAddonGroups] = useState([]);
   const [addonOptions, setAddonOptions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -57,7 +85,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
   const [partySize, setPartySize] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [deliveryInstructions, setDeliveryInstructions] = useState('');
-  const [fulfillmentLabel, setFulfillmentLabel] = useState('ASAP (~20 min)');
+  const [fulfillmentLabel, setFulfillmentLabel] = useState('ASAP');
   const [paymentMethod, setPaymentMethod] = useState('card_on_counter');
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -177,31 +205,57 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
     };
   }, []);
 
-  // Keeps a tab left open overnight on the right day's menu
+  // Keeps the menu day, opening status and pickup times right in a tab that stays open
   useEffect(() => {
-    const syncToday = () => setToday(todayKey(settings?.timezone || 'America/Vancouver'));
-    syncToday();
-    const timer = setInterval(syncToday, 60000);
+    const timer = setInterval(() => setNow(new Date()), 30000);
     return () => clearInterval(timer);
-  }, [settings?.timezone]);
+  }, []);
+
+  const timezone = settings?.timezone || 'America/Vancouver';
+  const today = todayKey(timezone, now);
+  const store = storeStatus(settings?.opening_hours, timezone, now);
 
   const menuItems = useMemo(
     () => allMenuItems.filter((item) => isCategoryOpen(categorySchedules, item.category, today)),
     [allMenuItems, categorySchedules, today]
   );
 
+  // Bring back an unfinished order once the menu is known, then keep it saved
+  const cartRestoredRef = useRef(false);
+  useEffect(() => {
+    if (loading || allMenuItems.length === 0) return;
+    if (!cartRestoredRef.current) {
+      cartRestoredRef.current = true;
+      const { lines, dropped } = restoreCart(readStorage(SAVED_CART_KEY), {
+        menuItems: allMenuItems,
+        groups: addonGroups,
+        options: addonOptions,
+      });
+      if (dropped.length > 0) {
+        setErrorMessage(`No longer available, so removed from your order: ${dropped.join(', ')}.`);
+      }
+      if (lines.length > 0) {
+        setCartLines(lines);
+        return;
+      }
+    }
+    writeStorage(SAVED_CART_KEY, packCart(cartLines));
+  }, [loading, allMenuItems, addonGroups, addonOptions, cartLines]);
+
   useEffect(() => {
     const closed = cartLines.filter(
-      (l) => !isCategoryOpen(categorySchedules, l.item.category, today)
+      (l) =>
+        !isCategoryOpen(categorySchedules, l.item.category, today) ||
+        !allMenuItems.some((m) => m.id === l.item.id)
     );
     if (closed.length === 0) return;
     setCartLines((prev) => prev.filter((l) => !closed.includes(l)));
     setErrorMessage(
-      `Removed from your order because it is not served today: ${closed
+      `Removed from your order because it is not available right now: ${closed
         .map((l) => l.item.name)
         .join(', ')}.`
     );
-  }, [cartLines, categorySchedules, today]);
+  }, [cartLines, allMenuItems, categorySchedules, today]);
 
   const clearSavedOrder = useCallback(() => {
     try {
@@ -271,12 +325,16 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
       trackedOrder?.status === 'completed' || trackedOrder?.status === 'cancelled';
     if (isTerminal) return;
 
-    // Poll faster while modal is open, and keep polling in background so completed orders clear from header automatically
-    const timer = setInterval(
-      () => fetchTrackedOrder(trackingCredentials),
-      trackerOpen ? 3500 : 5000
-    );
-    return () => clearInterval(timer);
+    // Check often while the customer is watching, rarely otherwise, and never in a hidden tab
+    const check = () => {
+      if (!document.hidden) fetchTrackedOrder(trackingCredentials);
+    };
+    const timer = setInterval(check, trackerOpen ? 8000 : 30000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
   }, [trackerOpen, trackingCredentials, trackedOrder?.status, fetchTrackedOrder]);
 
   const addonGroupsById = useMemo(() => {
@@ -385,13 +443,27 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
   }, [customerPhone, customerEmail, subtotalCents, orderType, promoCode, trackedOrder?.status]);
 
   const fulfillmentSlots = useMemo(
-    () => buildTodayPickupSlots(settings?.timezone || 'America/Vancouver'),
-    [settings?.timezone]
+    () =>
+      buildTimeSlots({
+        hours: settings?.opening_hours,
+        timezone,
+        prep: prepMinutes(settings, orderType),
+        now,
+      }),
+    [settings, timezone, orderType, now]
   );
+
+  useEffect(() => {
+    if (fulfillmentSlots.includes(fulfillmentLabel)) return;
+    if (!fulfillmentLabel.startsWith('ASAP') && cartLines.length > 0) {
+      setErrorMessage('The time you picked is no longer available, so your order is set to ASAP.');
+    }
+    setFulfillmentLabel(fulfillmentSlots[0]);
+  }, [fulfillmentSlots, fulfillmentLabel, cartLines.length]);
 
   const addConfiguredLine = ({ item, quantity = 1, notes = '', addons = [] }) => {
     const addonIds = addons.map((a) => a.id);
-    const key = buildCartLineKey(item.id, addonIds, notes);
+    const key = cartLineKey(item.id, addonIds, notes);
     setCartLines((prev) => {
       const idx = prev.findIndex((l) => l.key === key);
       if (idx >= 0) {
@@ -429,10 +501,12 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
     );
   };
 
+  const requestRef = useRef(null);
+
   const handleSubmitOrder = async (e) => {
     e.preventDefault();
     setErrorMessage('');
-    if (!supabase || cartLines.length === 0) return;
+    if (!supabase || cartLines.length === 0 || submitting) return;
 
     setSubmitting(true);
     try {
@@ -446,7 +520,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
       const parsedParty =
         orderType === 'dine_in' && partySize ? Number.parseInt(partySize, 10) : null;
 
-      const { data, error } = await supabase.rpc('place_order', {
+      const order = {
         p_order_type: orderType,
         p_payment_method: paymentMethod,
         p_customer_name: customerName,
@@ -461,19 +535,34 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
         p_offer_id: offerStatus?.best_offer?.id || null,
         p_delivery_address: orderType === 'delivery' ? deliveryAddress : null,
         p_delivery_instructions: orderType === 'delivery' ? deliveryInstructions : null,
+      };
+
+      // Saved on the device so even a page refresh cannot send the same order twice
+      const saved = readJson(SAVED_REQUEST_KEY) || requestRef.current;
+      const request = requestFor(order, saved, Date.now(), newRequestId);
+      requestRef.current = request;
+      writeStorage(SAVED_REQUEST_KEY, JSON.stringify(request));
+      const { data, error } = await supabase.rpc('place_order', {
+        ...order,
+        p_client_request_id: request.id,
       });
 
       if (error) {
-        setErrorMessage(error.message || 'Could not place order. Please try again.');
-        setSubmitting(false);
+        setErrorMessage(
+          /fetch|network|load failed/i.test(error.message || '')
+            ? `We could not reach the restaurant. Check your connection and press the button again; your order will not be sent twice. You can also call ${displayPhone}.`
+            : error.message || 'Could not place order. Please try again.'
+        );
         return;
       }
+      writeStorage(SAVED_REQUEST_KEY, '');
+      requestRef.current = null;
 
       const creds = {
         order_code: data.order_code,
         tracking_token: data.tracking_token,
       };
-      localStorage.setItem(SAVED_ORDER_KEY, JSON.stringify(creds));
+      writeStorage(SAVED_ORDER_KEY, JSON.stringify(creds));
       trackerOpenRef.current = true;
       setTrackingCredentials(creds);
       setTrackedOrder(data);
@@ -514,6 +603,9 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
   const isAccepting = settings?.is_accepting_orders !== false;
   const displayPhone = settings?.phone || '+1 604 758 2255';
   const telHref = `tel:${displayPhone.replace(/[^+\d]/g, '')}`;
+
+  const mobileCartRef = useDialog(() => setMobileCartOpen(false), mobileCartOpen && !trackerOpen);
+  const loyaltyRef = useDialog(() => setLoyaltyModalOpen(false), loyaltyModalOpen);
 
   const customizingGroups = useMemo(() => {
     if (!customizingItem) return [];
@@ -620,12 +712,16 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
               <span className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1 text-[11px] font-bold text-bark-900 shadow-sm sm:text-xs">
                 <span
                   className={`h-2 w-2 rounded-full ${
-                    isAccepting ? 'bg-pine-500 animate-pulse' : 'bg-crimson'
+                    isAccepting && store.open ? 'bg-pine-500 animate-pulse' : 'bg-crimson'
                   }`}
                 />
-                {isAccepting
-                  ? `Open · Ready in ~${settings?.estimated_prep_minutes || 20} min`
-                  : 'Online Orders Temporarily Paused'}
+                {!settings
+                  ? 'Checking hours…'
+                  : !isAccepting
+                  ? 'Online orders paused'
+                  : !store.open
+                  ? `Closed${store.opensLabel ? ` · Opens ${store.opensLabel}` : ''}`
+                  : `Open · Ready in ~${settings.estimated_prep_minutes || 20} min`}
               </span>
               {breakfastOpen && (
                 <a
@@ -859,7 +955,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
             <p className="mt-2 text-bark-500">
               Add <code className="font-mono text-brand-600">VITE_SUPABASE_URL</code> and{' '}
               <code className="font-mono text-brand-600">VITE_SUPABASE_ANON_KEY</code> in{' '}
-              <strong>Vercel Project Settings &rarr; Environment Variables</strong>, then redeploy.
+              the hosting settings, then redeploy.
             </p>
           </div>
         ) : loading ? (
@@ -876,6 +972,9 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
             <div className="min-w-0 lg:col-span-8">
               <MenuSection
                 items={filteredItems}
+                dietaryTags={['V', 'GF'].filter((tag) =>
+                  menuItems.some((m) => (m.dietary_tags || []).includes(tag))
+                )}
                 categories={categories}
                 activeCategory={activeCategory}
                 onSelectCategory={setActiveCategory}
@@ -893,6 +992,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
             <aside className="hidden min-w-0 lg:sticky lg:top-[76px] lg:col-span-4 lg:block">
               <OrderPanel
                 settings={settings}
+                store={store}
                 cartLines={cartLines}
                 orderType={orderType}
                 onOrderTypeChange={setOrderType}
@@ -1000,7 +1100,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
               <span className="font-display text-2xl text-white">Schnitzelz</span>
             </div>
             <p className="mt-3 text-xs leading-relaxed text-white/85">
-              4-33324 South Fraser Way, Abbotsford, BC V2S 2B4, Canada
+              {settings?.address || '4-33324 South Fraser Way, Abbotsford, BC V2S 2B4'}
             </p>
             <a
               href={telHref}
@@ -1014,14 +1114,12 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
           <div className="text-xs text-white/85">
             <h3 className="font-display text-base font-bold text-white">Opening Hours</h3>
             <ul className="mt-2.5 space-y-1.5">
-              <li className="flex justify-between border-b border-white/20 pb-1">
-                <span>Monday – Tuesday</span>
-                <span className="font-semibold text-white">11:00 AM – 9:00 PM</span>
-              </li>
-              <li className="flex justify-between border-b border-white/20 pb-1">
-                <span>Wednesday – Sunday</span>
-                <span className="font-semibold text-white">8:00 AM – 9:00 PM</span>
-              </li>
+              {formatHoursList(settings?.opening_hours).map((row) => (
+                <li key={row.days} className="flex justify-between border-b border-white/20 pb-1">
+                  <span>{row.days}</span>
+                  <span className="font-semibold text-white">{row.hours}</span>
+                </li>
+              ))}
             </ul>
             <p className="mt-2.5">
               Breakfast: {formatDays(categoryDays(categorySchedules, BREAKFAST_CATEGORY))}
@@ -1049,8 +1147,8 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
         </div>
       </footer>
 
-      {/* Mobile Floating Cart Bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-cream-50 p-3 backdrop-blur-md lg:hidden">
+      {/* Mobile Floating Cart Bar: appears once there is something to order */}
+      <div className={`${totalCount === 0 ? 'hidden' : ''} fixed inset-x-0 bottom-0 z-30 border-t border-line bg-cream-50 p-3 backdrop-blur-md lg:hidden`}>
         <button
           type="button"
           onClick={() => setMobileCartOpen(true)}
@@ -1067,7 +1165,14 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
       {/* Mobile Cart Drawer */}
       {mobileCartOpen && (
         <div className="fixed inset-0 z-50 flex items-end bg-bark-900/50 backdrop-blur-sm lg:hidden">
-          <div className="max-h-[90vh] w-full overflow-y-auto rounded-t-3xl border-t border-line bg-cream-50 p-4">
+          <div
+            ref={mobileCartRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Checkout"
+            tabIndex={-1}
+            className="max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-line bg-cream-50 p-3 focus:outline-none sm:p-4"
+          >
             <div className="mb-3 flex items-center justify-between px-1">
               <span className="text-xs font-semibold uppercase tracking-wider text-bark-500">
                 Checkout
@@ -1075,13 +1180,15 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
               <button
                 type="button"
                 onClick={() => setMobileCartOpen(false)}
-                className="rounded-full bg-white p-1.5 text-bark-900"
+                aria-label="Close checkout and keep browsing"
+                className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-bark-900"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
             <OrderPanel
               settings={settings}
+              store={store}
               cartLines={cartLines}
               orderType={orderType}
               onOrderTypeChange={setOrderType}
@@ -1136,7 +1243,8 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
       {trackerOpen && (
         <OrderTrackerModal
           order={trackedOrder}
-          timezone={settings?.timezone || 'America/Vancouver'}
+          timezone={timezone}
+          phone={displayPhone}
           onClose={handleCloseTracker}
           onRefresh={() => fetchTrackedOrder(trackingCredentials)}
           refreshing={refreshingOrder}
@@ -1146,9 +1254,17 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
       {/* Loyalty / VIP Club Sign-Up Modal */}
       {loyaltyModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-bark-900/50 p-4 backdrop-blur-sm">
-          <div className="relative w-full max-w-md rounded-3xl border border-line bg-white p-6 text-bark-900 shadow-2xl">
+          <div
+            ref={loyaltyRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Join loyalty rewards"
+            tabIndex={-1}
+            className="relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-line bg-white p-6 text-bark-900 shadow-2xl focus:outline-none"
+          >
             <button
               type="button"
+              aria-label="Close"
               onClick={() => setLoyaltyModalOpen(false)}
               className="absolute right-4 top-4 rounded-full p-2 text-bark-500 hover:bg-honey-50 hover:text-bark-900"
             >
@@ -1189,37 +1305,50 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
               </div>
             ) : (
               <form onSubmit={handleJoinLoyalty} className="mt-5 space-y-3">
-                <input
-                  type="text"
-                  required
-                  value={loyaltyForm.name}
-                  onChange={(e) => setLoyaltyForm({ ...loyaltyForm, name: e.target.value })}
-                  placeholder="Full name *"
-                  className="w-full rounded-xl border border-line bg-cream-50 px-3.5 py-2.5 text-sm text-bark-900 placeholder:text-bark-500/80 focus:border-brand-500 focus:outline-none"
-                />
-                <input
-                  type="tel"
-                  required
-                  value={loyaltyForm.phone}
-                  onChange={(e) => setLoyaltyForm({ ...loyaltyForm, phone: e.target.value })}
-                  placeholder="Mobile phone (for stamp tracking) *"
-                  className="w-full rounded-xl border border-line bg-cream-50 px-3.5 py-2.5 text-sm text-bark-900 placeholder:text-bark-500/80 focus:border-brand-500 focus:outline-none"
-                />
-                <input
-                  type="email"
-                  required
-                  value={loyaltyForm.email}
-                  onChange={(e) => setLoyaltyForm({ ...loyaltyForm, email: e.target.value })}
-                  placeholder="Email address (for exclusive offers) *"
-                  className="w-full rounded-xl border border-line bg-cream-50 px-3.5 py-2.5 text-sm text-bark-900 placeholder:text-bark-500/80 focus:border-brand-500 focus:outline-none"
-                />
-                <input
-                  type="text"
-                  value={loyaltyForm.birthday}
-                  onChange={(e) => setLoyaltyForm({ ...loyaltyForm, birthday: e.target.value })}
-                  placeholder="Birthday month/day (optional, e.g. May 14)"
-                  className="w-full rounded-xl border border-line bg-cream-50 px-3.5 py-2.5 text-sm text-bark-900 placeholder:text-bark-500/80 focus:border-brand-500 focus:outline-none"
-                />
+                <label className="block text-xs font-semibold text-bark-900">
+                  Full name
+                  <input
+                    type="text"
+                    required
+                    autoComplete="name"
+                    value={loyaltyForm.name}
+                    onChange={(e) => setLoyaltyForm({ ...loyaltyForm, name: e.target.value })}
+                    className={FIELD}
+                  />
+                </label>
+                <label className="block text-xs font-semibold text-bark-900">
+                  Mobile phone (tracks your stamps)
+                  <input
+                    type="tel"
+                    required
+                    autoComplete="tel"
+                    value={loyaltyForm.phone}
+                    onChange={(e) => setLoyaltyForm({ ...loyaltyForm, phone: e.target.value })}
+                    className={FIELD}
+                  />
+                </label>
+                <label className="block text-xs font-semibold text-bark-900">
+                  Email (we send offers here)
+                  <input
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={loyaltyForm.email}
+                    onChange={(e) => setLoyaltyForm({ ...loyaltyForm, email: e.target.value })}
+                    className={FIELD}
+                  />
+                </label>
+                <label className="block text-xs font-semibold text-bark-900">
+                  Birthday (optional)
+                  <input
+                    type="text"
+                    autoComplete="off"
+                    value={loyaltyForm.birthday}
+                    onChange={(e) => setLoyaltyForm({ ...loyaltyForm, birthday: e.target.value })}
+                    placeholder="e.g. May 14"
+                    className={FIELD}
+                  />
+                </label>
 
                 {loyaltyError && (
                   <p className="rounded-xl border border-crimson/40 bg-crimson/10 p-2.5 text-xs text-red-700">

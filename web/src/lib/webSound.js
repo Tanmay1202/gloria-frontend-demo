@@ -15,6 +15,12 @@ class WebOrderBell {
     return this.ctx;
   }
 
+  // Browsers stay silent until the page has been clicked once
+  isBlocked() {
+    const ctx = this.ensureContext();
+    return Boolean(ctx) && ctx.state !== 'running';
+  }
+
   playChimeOnce() {
     const ctx = this.ensureContext();
     if (!ctx) return;

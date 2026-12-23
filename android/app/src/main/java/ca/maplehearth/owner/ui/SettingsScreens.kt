@@ -1372,13 +1372,13 @@ private fun AboutAndAccountScreen(
                 color = AppColors.GloriaOrange
             )
             Text(
-                text = "VERSION: NATIVE 2.0.0 | SUPABASE REALTIME (CA-CENTRAL-1)",
+                text = "Version ${ca.maplehearth.owner.BuildConfig.VERSION_NAME}",
                 fontSize = 12.sp,
                 color = AppColors.Muted
             )
             HorizontalDivider(color = AppColors.Divider)
             Text(
-                text = "Connected account: ${state.userEmail ?: "owner@maplehearth.ca"}",
+                text = "Connected account: ${state.userEmail ?: "none"}",
                 fontSize = 14.sp,
                 color = AppColors.Ink
             )

@@ -59,6 +59,7 @@ data class RestaurantOrder(
     @SerialName("estimated_minutes") val estimatedMinutes: Int? = 20,
     @SerialName("cancel_reason") val cancelReason: String? = null,
     @SerialName("created_at") val createdAt: String,
+    @SerialName("updated_at") val updatedAt: String? = null,
     @SerialName("accepted_at") val acceptedAt: String? = null,
     @SerialName("ready_at") val readyAt: String? = null,
     @SerialName("completed_at") val completedAt: String? = null

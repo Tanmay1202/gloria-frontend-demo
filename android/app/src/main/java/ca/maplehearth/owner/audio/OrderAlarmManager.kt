@@ -49,6 +49,7 @@ class OrderAlarmManager(private val context: Context) {
         isCurrentlyRinging = true
 
         requestFocus()
+        ensureAudible()
         startVibration()
 
         if (!useBuiltInBell && tryStartSystemRingtone()) {
@@ -180,6 +181,18 @@ class OrderAlarmManager(private val context: Context) {
                 track?.release()
             } catch (_: Exception) {
             }
+        }
+    }
+
+    /** An order must be heard even if someone turned the alarm volume down. */
+    private fun ensureAudible() {
+        try {
+            val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+            if (audioManager.getStreamVolume(AudioManager.STREAM_ALARM) < max * 6 / 10) {
+                audioManager.setStreamVolume(AudioManager.STREAM_ALARM, max * 8 / 10, 0)
+            }
+        } catch (_: SecurityException) {
+            // Do Not Disturb can forbid volume changes; vibration and the full-screen alert still work
         }
     }
 

@@ -13,6 +13,7 @@ import {
   Package,
   Truck,
 } from 'lucide-react';
+import { useDialog } from '../lib/useDialog';
 import {
   formatCAD,
   formatGloriaDateTime,
@@ -37,6 +38,7 @@ const STATUS_INDEX = {
 export default function OrderTrackerModal({
   order,
   timezone,
+  phone,
   onClose,
   onRefresh,
   refreshing,
@@ -44,6 +46,7 @@ export default function OrderTrackerModal({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
+  const dialogRef = useDialog(onClose, Boolean(order));
   const isCompleted = order?.status === 'completed';
   const isCancelled = order?.status === 'cancelled';
   const isTerminal = isCompleted || isCancelled;
@@ -72,8 +75,11 @@ export default function OrderTrackerModal({
 
   const currentIdx = STATUS_INDEX[order.status] ?? 0;
 
+  const waitedMinutes = (Date.now() - new Date(order.created_at).getTime()) / 60000;
+  const slowToConfirm = order.status === 'pending' && waitedMinutes > 5;
+
   const statusHeadline = {
-    pending: 'Waiting for restaurant confirmation (ringing at counter)...',
+    pending: 'Sent! Waiting for the restaurant to confirm.',
     preparing:
       order.order_type === 'delivery'
         ? `Accepted! Kitchen is preparing your delivery order (~${order.estimated_minutes || 35} min).`
@@ -90,7 +96,14 @@ export default function OrderTrackerModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-bark-900/50 p-4 backdrop-blur-sm">
-      <div className="relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-line bg-white p-6 text-bark-900 shadow-2xl">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Order ${order.order_code} status`}
+        tabIndex={-1}
+        className="relative max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-3xl border border-line bg-white p-5 text-bark-900 shadow-2xl focus:outline-none sm:p-6"
+      >
         <button
           type="button"
           onClick={onClose}
@@ -111,7 +124,18 @@ export default function OrderTrackerModal({
           <h2 className="mt-1 font-display text-3xl font-bold tracking-tight text-bark-900 tabular-nums sm:text-4xl">
             #{order.order_code}
           </h2>
-          <p className="mt-2 text-sm font-medium text-bark-900">{statusHeadline}</p>
+          <p role="status" className="mt-2 text-sm font-medium text-bark-900">
+            {statusHeadline}
+          </p>
+          {slowToConfirm && (
+            <p className="mt-2 rounded-xl bg-honey-50 px-3 py-2 text-xs text-bark-900">
+              Taking longer than usual? Call{' '}
+              <a href={`tel:${phone.replace(/[^+\d]/g, '')}`} className="font-bold text-brand-600 underline">
+                {phone}
+              </a>{' '}
+              and mention order #{order.order_code}.
+            </p>
+          )}
           {order.fulfillment_label && (
             <p className="mt-1 text-xs font-semibold text-brand-600">
               Fulfillment: {order.fulfillment_label}

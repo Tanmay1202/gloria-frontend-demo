@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import ca.maplehearth.owner.BuildConfig
 import ca.maplehearth.owner.MainActivity
 import ca.maplehearth.owner.R
 import ca.maplehearth.owner.audio.OrderAlarmManager
@@ -31,6 +30,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class OrderUiState(
     val orders: List<RestaurantOrder> = emptyList(),
@@ -57,10 +58,12 @@ data class OrderUiState(
 )
 
 object OrderHub {
+    private const val MAX_ORDERS_KEPT = 300
     const val CHANNEL_MONITOR = "maple_hearth_monitor"
     const val CHANNEL_INCOMING = "maple_hearth_incoming_orders"
     const val NOTIF_MONITOR_ID = 101
     const val NOTIF_INCOMING_ID = 202
+    const val NOTIF_PROBLEM_ID = 303
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -113,15 +116,11 @@ object OrderHub {
             return
         }
 
-        if (!sessionStore.manualSignedOut) {
-            signIn(BuildConfig.DEMO_OWNER_EMAIL, BuildConfig.DEMO_OWNER_PASSWORD)
-        } else {
-            _uiState.update {
-                it.copy(
-                    isSignedIn = false,
-                    connectionState = ConnectionState.SIGNED_OUT
-                )
-            }
+        _uiState.update {
+            it.copy(
+                isSignedIn = false,
+                connectionState = ConnectionState.SIGNED_OUT
+            )
         }
     }
 
@@ -133,6 +132,7 @@ object OrderHub {
             try {
                 val session = SupabaseClient.signInWithPassword(email, password)
                 sessionStore.saveSession(session, email.trim())
+                setProblemAlert(null)
                 _uiState.update {
                     it.copy(
                         isSignedIn = true,
@@ -159,6 +159,7 @@ object OrderHub {
 
     fun signOut() {
         stopMonitorService()
+        setProblemAlert(null)
         alarmManager.stopRinging()
         cancelIncomingNotification()
         knownPendingIds.clear()
@@ -184,7 +185,10 @@ object OrderHub {
         _uiState.update { it.copy(errorBanner = null) }
     }
 
-    suspend fun ensureFreshAccessToken(): String? {
+    // A refresh token works once. Two refreshes at the same time would sign this device out.
+    private val refreshLock = Mutex()
+
+    suspend fun ensureFreshAccessToken(): String? = refreshLock.withLock {
         val current = sessionStore.accessToken
         val refresh = sessionStore.refreshToken
         if (current.isNullOrBlank() || refresh.isNullOrBlank()) return null
@@ -195,23 +199,68 @@ object OrderHub {
             sessionStore.saveSession(refreshed)
             refreshed.accessToken
         } catch (e: SupabaseApiException) {
-            if ((e.statusCode == 400 || e.statusCode == 401) &&
-                !sessionStore.manualSignedOut &&
-                sessionStore.userEmail == BuildConfig.DEMO_OWNER_EMAIL
-            ) {
-                try {
-                    val reauth = SupabaseClient.signInWithPassword(
-                        BuildConfig.DEMO_OWNER_EMAIL,
-                        BuildConfig.DEMO_OWNER_PASSWORD
-                    )
-                    sessionStore.saveSession(reauth, BuildConfig.DEMO_OWNER_EMAIL)
-                    return reauth.accessToken
-                } catch (_: Exception) {
-                }
+            if (e.statusCode == 400 || e.statusCode == 401) {
+                handleSessionExpired()
+                null
+            } else {
+                current
             }
-            if (e.statusCode == 400 || e.statusCode == 401) null else current
         } catch (_: Exception) {
             current
+        }
+    }
+
+    /** The login was revoked (for example the password changed). Say so loudly: no orders can arrive. */
+    private fun handleSessionExpired() {
+        val message = "You were signed out. Sign in again to receive orders."
+        sessionStore.clearSession(markManualSignOut = false)
+        _uiState.update {
+            it.copy(
+                isSignedIn = false,
+                connectionState = ConnectionState.SIGNED_OUT,
+                signInError = message
+            )
+        }
+        stopMonitorService()
+        setProblemAlert(message)
+        alarmManager.playTestRing(_uiState.value.useBuiltInBell)
+    }
+
+    private var problemAlert: String? = null
+
+    /** Shows a heads-up alert when orders cannot arrive, and removes it once they can. */
+    @Synchronized
+    fun setProblemAlert(message: String?) {
+        if (message == problemAlert) return
+        problemAlert = message
+        val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (message == null) {
+            nm.cancel(NOTIF_PROBLEM_ID)
+            return
+        }
+        val open = PendingIntent.getActivity(
+            appContext,
+            2,
+            Intent(appContext, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        try {
+            nm.notify(
+                NOTIF_PROBLEM_ID,
+                NotificationCompat.Builder(appContext, CHANNEL_INCOMING)
+                    .setSmallIcon(R.drawable.ic_stat_bell)
+                    .setContentTitle("Not receiving orders")
+                    .setContentText(message)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+                    .setPriority(NotificationCompat.PRIORITY_MAX)
+                    .setCategory(NotificationCompat.CATEGORY_ERROR)
+                    .setOngoing(true)
+                    .setContentIntent(open)
+                    .build()
+            )
+        } catch (_: SecurityException) {
         }
     }
 
@@ -397,40 +446,27 @@ object OrderHub {
         }
     }
 
+    fun nextSyncStart(): String? = OrderMerge.syncSince(_uiState.value.orders)
+
+    /** Adds new or changed orders to the list and rings for any that just arrived. */
+    @Synchronized
     fun applyFullSnapshot(orders: List<RestaurantOrder>, settings: RestaurantSettings? = null) {
-        val sorted = orders.sortedByDescending { it.createdAt }
-        val newlyArrivedPending = mutableListOf<RestaurantOrder>()
-
-        for (order in sorted) {
-            if (order.status == "pending" && order.id !in knownPendingIds) {
-                knownPendingIds.add(order.id)
-                newlyArrivedPending.add(order)
-            }
-        }
-
         _uiState.update { prev ->
             prev.copy(
-                orders = sorted,
+                orders = OrderMerge.merge(prev.orders, orders).take(MAX_ORDERS_KEPT),
                 settings = settings ?: prev.settings
             )
         }
 
+        val newlyArrivedPending = _uiState.value.orders.filter {
+            it.status == "pending" && knownPendingIds.add(it.id)
+        }
         evaluateAlarmAndNotification(newlyArrivedPending.firstOrNull())
     }
 
     fun applyRealtimeOrder(order: RestaurantOrder) {
-        val isBrandNewPending = order.status == "pending" && order.id !in knownPendingIds
-        if (order.status == "pending") {
-            knownPendingIds.add(order.id)
-        }
-
-        _uiState.update { prev ->
-            val without = prev.orders.filterNot { it.id == order.id }
-            val updated = (listOf(order) + without).sortedByDescending { it.createdAt }
-            prev.copy(orders = updated, errorBanner = null)
-        }
-
-        evaluateAlarmAndNotification(if (isBrandNewPending) order else null)
+        applyFullSnapshot(listOf(order))
+        clearErrorBanner()
     }
 
     fun muteCurrentRinging() {

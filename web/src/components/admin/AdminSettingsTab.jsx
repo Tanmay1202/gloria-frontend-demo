@@ -44,6 +44,8 @@ export default function AdminSettingsTab({ settings, onSaved }) {
   }));
   const [saving, setSaving] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [acceptingAtOpen] = useState(form.is_accepting_orders);
 
   const updateHour = (dayKey, field, val) => {
     setForm((prev) => ({
@@ -62,6 +64,7 @@ export default function AdminSettingsTab({ settings, onSaved }) {
     e.preventDefault();
     setSaving(true);
     setSavedBanner(false);
+    setSaveError('');
     const { data, error } = await supabase
       .from('restaurant_settings')
       .update({
@@ -74,7 +77,10 @@ export default function AdminSettingsTab({ settings, onSaved }) {
         tax_rate_bps: Number(form.tax_rate_bps) || 0,
         timezone: form.timezone,
         estimated_prep_minutes: Number(form.estimated_prep_minutes) || 20,
-        is_accepting_orders: form.is_accepting_orders,
+        // Only sent when changed here, so saving hours never undoes a pause made on the app
+        ...(form.is_accepting_orders !== acceptingAtOpen && {
+          is_accepting_orders: form.is_accepting_orders,
+        }),
         delivery_enabled: Boolean(form.delivery_enabled),
         delivery_fee_cents: Math.max(
           0,
@@ -94,7 +100,11 @@ export default function AdminSettingsTab({ settings, onSaved }) {
       .single();
 
     setSaving(false);
-    if (!error && data) {
+    if (error || !data) {
+      setSaveError('Not saved. Check the internet connection and try again.');
+      return;
+    }
+    if (data) {
       onSaved(data);
       setSavedBanner(true);
       setTimeout(() => setSavedBanner(false), 3000);
@@ -288,7 +298,10 @@ export default function AdminSettingsTab({ settings, onSaved }) {
 
       <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-bold text-ink">Opening Hours</h2>
+          <div>
+            <h2 className="text-lg font-bold text-ink">Opening Hours</h2>
+            <p className="text-xs text-muted">Customers can only order while you are open. Tick Closed for holidays.</p>
+          </div>
           <input
             type="text"
             value={form.hours_label}
@@ -340,6 +353,11 @@ export default function AdminSettingsTab({ settings, onSaved }) {
       </div>
 
       <div className="flex items-center justify-end gap-3">
+        {saveError && (
+          <span role="alert" className="text-xs font-bold text-red-700">
+            {saveError}
+          </span>
+        )}
         {savedBanner && (
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-pine-600">
             <CheckCircle2 className="h-4 w-4" />

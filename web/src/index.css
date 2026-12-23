@@ -40,6 +40,32 @@
   display: none;
 }
 
+/* iPhones zoom the page when a focused field is smaller than 16px */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* A clear outline for people using a keyboard */
+:where(a, button, [role='radio'], [role='checkbox']):focus-visible {
+  outline: 3px solid #2f86cf;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* Lilita One ships one weight; stop browsers from faking a bolder one */
 .font-display {
   font-synthesis: none;
@@ -59,4 +85,15 @@
     linear-gradient(90deg, rgba(216, 31, 38, 0.55) 50%, transparent 50%),
     linear-gradient(rgba(216, 31, 38, 0.55) 50%, transparent 50%);
   background-size: 16px 16px;
+}
+
+/* The tiny arrows change prices by accident */
+input[type='number'] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }

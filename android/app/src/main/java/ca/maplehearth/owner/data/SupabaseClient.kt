@@ -125,6 +125,20 @@ object SupabaseClient {
             executeJson(req) { raw -> json.decodeFromString<List<RestaurantOrder>>(raw) }
         }
 
+    /** Only orders changed since [updatedAt]; keeps an always-on device inside the free data allowance. */
+    suspend fun fetchOrdersSince(accessToken: String, updatedAt: String): List<RestaurantOrder> =
+        withContext(Dispatchers.IO) {
+            val since = java.net.URLEncoder.encode(updatedAt, "UTF-8")
+            val req = Request.Builder()
+                .url("$baseUrl/rest/v1/orders?select=*&updated_at=gte.$since&order=updated_at.asc&limit=200")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .get()
+                .build()
+
+            executeJson(req) { raw -> json.decodeFromString<List<RestaurantOrder>>(raw) }
+        }
+
     suspend fun updateOrderStatus(
         accessToken: String,
         orderId: String,

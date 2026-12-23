@@ -10,6 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { fetchAllRows } from '../../lib/orders';
 import { downloadWorkbookXlsx } from '../../lib/excel';
 import { formatCAD, formatPlainAmount } from '../../lib/format';
 
@@ -35,6 +36,7 @@ export default function AdminReportsTab({ orders, settings }) {
   const [analytics, setAnalytics] = useState(null);
   const [hoveredDay, setHoveredDay] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [problem, setProblem] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -45,8 +47,11 @@ export default function AdminReportsTab({ orders, settings }) {
         supabase.rpc('get_admin_analytics', { p_days: days }),
       ]);
       if (!active) return;
-      if (!eodRes.error && eodRes.data) setEod(eodRes.data);
-      if (!anaRes.error && anaRes.data) setAnalytics(anaRes.data);
+      const failed = Boolean(eodRes.error || anaRes.error);
+      setProblem(failed ? 'Reports could not be loaded, so numbers may be missing. Please try again.' : '');
+      // Never leave another day's numbers on screen under a new date
+      setEod(eodRes.error ? null : eodRes.data);
+      setAnalytics(anaRes.error ? null : anaRes.data);
       setLoading(false);
     }
     loadReports();
@@ -74,18 +79,16 @@ export default function AdminReportsTab({ orders, settings }) {
 
   const exportOrdersExcel = async () => {
     setExportingExcel(true);
-    let exportList = orders;
+    setProblem('');
+    let exportList;
     try {
-      const { data, error } = await supabase
-        .from('orders')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(5000);
-      if (!error && Array.isArray(data) && data.length > 0) {
-        exportList = data;
-      }
+      exportList = await fetchAllRows((from, to) =>
+        supabase.from('orders').select('*').order('created_at', { ascending: false }).range(from, to)
+      );
     } catch {
-      // fallback to loaded orders
+      setProblem('The export was not created. Check the internet connection and try again.');
+      setExportingExcel(false);
+      return;
     }
     const todayStr = getRestaurantTodayIso(settings?.timezone || 'America/Vancouver');
     downloadWorkbookXlsx(`schnitzelz-reports-${todayStr}.xlsx`, [
@@ -172,6 +175,14 @@ export default function AdminReportsTab({ orders, settings }) {
 
   return (
     <div className="space-y-6">
+      {problem && (
+        <p
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700"
+        >
+          {problem}
+        </p>
+      )}
       {/* Section 1: Exact GloriaFood End of Day Report Replica */}
       <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 px-6 py-4">

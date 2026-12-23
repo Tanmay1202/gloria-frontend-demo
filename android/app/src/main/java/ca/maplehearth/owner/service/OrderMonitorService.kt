@@ -9,6 +9,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import ca.maplehearth.owner.MainActivity
 import ca.maplehearth.owner.R
@@ -23,6 +24,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+
+private const val FULL_SYNC_MS = 30 * 60_000L
+private const val OFFLINE_ALERT_MS = 2 * 60_000L
 
 class OrderMonitorService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -79,11 +83,11 @@ class OrderMonitorService : Service() {
             .setContentIntent(pendingIntent)
             .build()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
                 OrderHub.NOTIF_MONITOR_ID,
                 notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             )
         } else {
             startForeground(OrderHub.NOTIF_MONITOR_ID, notification)
@@ -111,7 +115,10 @@ class OrderMonitorService : Service() {
 
         // Safety-net sync loop: keeps orders accurate if socket blips & refreshes JWT proactively
         syncLoopJob = serviceScope.launch {
+            var lastGoodSync = SystemClock.elapsedRealtime()
+            var lastFullSync = 0L
             while (isActive) {
+                var synced = false
                 val token = OrderHub.ensureFreshAccessToken()
                 if (token != null) {
                     if (lastConnectedToken != null && token != lastConnectedToken) {
@@ -123,14 +130,29 @@ class OrderMonitorService : Service() {
                     }
 
                     try {
-                        val orders = SupabaseClient.fetchOrders(token)
+                        val now = SystemClock.elapsedRealtime()
+                        val since = OrderHub.nextSyncStart()
+                        val full = lastFullSync == 0L || now - lastFullSync > FULL_SYNC_MS
+                        val orders = if (full || since == null) {
+                            SupabaseClient.fetchOrders(token)
+                        } else {
+                            SupabaseClient.fetchOrdersSince(token, since)
+                        }
                         val settings = SupabaseClient.fetchRestaurantSettings(token)
                         OrderHub.applyFullSnapshot(orders, settings)
+                        if (full) lastFullSync = now
+                        synced = true
                     } catch (_: Exception) {
                         if (OrderHub.uiState.value.connectionState != ConnectionState.LIVE) {
                             OrderHub.updateConnectionState(ConnectionState.DISCONNECTED)
                         }
                     }
+                }
+                if (synced) {
+                    lastGoodSync = SystemClock.elapsedRealtime()
+                    OrderHub.setProblemAlert(null)
+                } else if (SystemClock.elapsedRealtime() - lastGoodSync > OFFLINE_ALERT_MS) {
+                    OrderHub.setProblemAlert("No connection for 2 minutes. Check the Wi-Fi or mobile data.")
                 }
                 val intervalMs = if (OrderHub.uiState.value.connectionState == ConnectionState.LIVE) {
                     20_000L

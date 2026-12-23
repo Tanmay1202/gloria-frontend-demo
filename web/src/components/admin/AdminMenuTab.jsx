@@ -19,6 +19,19 @@ export default function AdminMenuTab({
   const [newGroupType, setNewGroupType] = useState('multiple');
   const [newOptionByGroup, setNewOptionByGroup] = useState({});
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  // Every change goes through here, so a failed save is always shown
+  const save = async (query) => {
+    setError('');
+    const { error: saveError } = await query;
+    if (saveError) {
+      setError('Not saved. Check the internet connection and the details, then try again.');
+      return false;
+    }
+    await onReloadMenu();
+    return true;
+  };
 
   const categories = useMemo(() => {
     const list = [];
@@ -43,17 +56,17 @@ export default function AdminMenuTab({
   }, [addonOptions]);
 
   const toggleItemAvailability = async (item) => {
-    await supabase
-      .from('menu_items')
-      .update({ is_available: !item.is_available })
-      .eq('id', item.id);
-    await onReloadMenu();
+    await save(
+      supabase
+        .from('menu_items')
+        .update({ is_available: !item.is_available })
+        .eq('id', item.id)
+    );
   };
 
   const deleteItem = async (item) => {
     if (!window.confirm(`Delete "${item.name}" from the menu?`)) return;
-    await supabase.from('menu_items').delete().eq('id', item.id);
-    await onReloadMenu();
+    await save(supabase.from('menu_items').delete().eq('id', item.id));
   };
 
   const saveMenuItem = async (form) => {
@@ -70,72 +83,92 @@ export default function AdminMenuTab({
       sort_order: Number(form.sortOrder) || 100,
     };
 
-    if (form.id) {
-      await supabase.from('menu_items').update(payload).eq('id', form.id);
-    } else {
-      await supabase.from('menu_items').insert(payload);
-    }
+    const table = supabase.from('menu_items');
+    const ok = await save(form.id ? table.update(payload).eq('id', form.id) : table.insert(payload));
     setSaving(false);
-    setEditingItem(null);
-    await onReloadMenu();
+    if (ok) setEditingItem(null);
   };
 
   const toggleGroupAvailability = async (group) => {
-    await supabase
-      .from('addon_groups')
-      .update({ is_available: !group.is_available })
-      .eq('id', group.id);
-    await onReloadMenu();
+    await save(
+      supabase
+        .from('addon_groups')
+        .update({ is_available: !group.is_available })
+        .eq('id', group.id)
+    );
   };
 
   const toggleOptionAvailability = async (opt) => {
-    await supabase
-      .from('addon_options')
-      .update({ is_available: !opt.is_available })
-      .eq('id', opt.id);
-    await onReloadMenu();
+    await save(
+      supabase
+        .from('addon_options')
+        .update({ is_available: !opt.is_available })
+        .eq('id', opt.id)
+    );
   };
 
   const createAddonGroup = async (e) => {
     e.preventDefault();
     if (!newGroupName.trim()) return;
-    await supabase.from('addon_groups').insert({
-      name: newGroupName.trim(),
-      selection_type: newGroupType,
-      is_required: false,
-      sort_order: (addonGroups.length + 1) * 10,
-    });
-    setNewGroupName('');
-    await onReloadMenu();
+    const ok = await save(
+      supabase.from('addon_groups').insert({
+        name: newGroupName.trim(),
+        selection_type: newGroupType,
+        is_required: false,
+        sort_order: (addonGroups.length + 1) * 10,
+      })
+    );
+    if (ok) setNewGroupName('');
   };
 
   const addOptionToGroup = async (groupId) => {
     const draft = newOptionByGroup[groupId] || {};
     if (!draft.name?.trim()) return;
     const cents = Math.max(0, Math.round(Number.parseFloat(draft.price || '0') * 100));
-    await supabase.from('addon_options').insert({
-      group_id: groupId,
-      name: draft.name.trim(),
-      price_cents: Number.isFinite(cents) ? cents : 0,
-      sort_order: ((optionsByGroup[groupId]?.length || 0) + 1) * 10,
-    });
-    setNewOptionByGroup((prev) => ({ ...prev, [groupId]: { name: '', price: '' } }));
-    await onReloadMenu();
+    const ok = await save(
+      supabase.from('addon_options').insert({
+        group_id: groupId,
+        name: draft.name.trim(),
+        price_cents: Number.isFinite(cents) ? cents : 0,
+        sort_order: ((optionsByGroup[groupId]?.length || 0) + 1) * 10,
+      })
+    );
+    if (ok) setNewOptionByGroup((prev) => ({ ...prev, [groupId]: { name: '', price: '' } }));
+  };
+
+  const toggleGroupRequired = (group) =>
+    save(supabase.from('addon_groups').update({ is_required: !group.is_required }).eq('id', group.id));
+
+  const saveOptionPrice = async (opt, input) => {
+    const cents = Math.round(Number.parseFloat(input.value.replace(',', '.')) * 100);
+    if (!Number.isFinite(cents) || cents < 0 || cents === opt.price_cents) {
+      input.value = formatPlainAmount(opt.price_cents);
+      return;
+    }
+    const ok = await save(supabase.from('addon_options').update({ price_cents: cents }).eq('id', opt.id));
+    if (!ok) input.value = formatPlainAmount(opt.price_cents);
   };
 
   const deleteAddonOption = async (optId) => {
-    await supabase.from('addon_options').delete().eq('id', optId);
-    await onReloadMenu();
+    if (!window.confirm('Delete this option?')) return;
+    await save(supabase.from('addon_options').delete().eq('id', optId));
   };
 
   const deleteAddonGroup = async (group) => {
     if (!window.confirm(`Delete add-on group "${group.name}" and its options?`)) return;
-    await supabase.from('addon_groups').delete().eq('id', group.id);
-    await onReloadMenu();
+    await save(supabase.from('addon_groups').delete().eq('id', group.id));
   };
 
   return (
     <div className="space-y-5">
+      {error && (
+        <p
+          role="alert"
+          className="fixed inset-x-4 bottom-4 z-[60] mx-auto max-w-md rounded-xl bg-red-600 px-4 py-3 text-sm font-bold text-white shadow-2xl"
+        >
+          {error}
+        </p>
+      )}
       {/* Sub-navigation */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white px-5 py-3.5 shadow-sm">
         <div className="inline-flex rounded-xl bg-stone-100 p-1">
@@ -285,7 +318,8 @@ export default function AdminMenuTab({
                           sortOrder: item.sort_order || 100,
                         })
                       }
-                      className="rounded-lg border border-stone-200 p-1.5 text-stone-600 hover:bg-stone-100 hover:text-ink"
+                      aria-label={`Edit ${item.name}`}
+                      className="rounded-lg border border-stone-200 p-2 text-stone-600 hover:bg-stone-100 hover:text-ink"
                     >
                       <Pencil className="h-4 w-4" />
                     </button>
@@ -293,7 +327,8 @@ export default function AdminMenuTab({
                     <button
                       type="button"
                       onClick={() => deleteItem(item)}
-                      className="rounded-lg border border-stone-200 p-1.5 text-stone-600 hover:bg-red-50 hover:text-red-600"
+                      aria-label={`Delete ${item.name}`}
+                      className="rounded-lg border border-stone-200 p-2 text-stone-600 hover:bg-red-50 hover:text-red-600"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -357,6 +392,15 @@ export default function AdminMenuTab({
                       <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-stone-600">
                         <input
                           type="checkbox"
+                          checked={group.is_required}
+                          onChange={() => toggleGroupRequired(group)}
+                          className="h-4 w-4 rounded border-stone-300 text-pine-500"
+                        />
+                        Must choose
+                      </label>
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-stone-600">
+                        <input
+                          type="checkbox"
                           checked={group.is_available}
                           onChange={() => toggleGroupAvailability(group)}
                           className="h-4 w-4 rounded border-stone-300 text-pine-500"
@@ -392,13 +436,27 @@ export default function AdminMenuTab({
                           </span>
                         </label>
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-semibold tabular-nums text-stone-600">
-                            {opt.price_cents > 0 ? `+${formatCAD(opt.price_cents)}` : '$0.00'}
-                          </span>
+                          <label className="flex items-center gap-1 text-xs font-semibold text-stone-600">
+                            +$
+                            <input
+                              key={opt.price_cents}
+                              type="text"
+                              inputMode="decimal"
+                              onFocus={(e) => e.target.select()}
+                              aria-label={`Extra price for ${opt.name}`}
+                              defaultValue={formatPlainAmount(opt.price_cents)}
+                              onBlur={(e) => saveOptionPrice(opt, e.target)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') e.target.blur();
+                              }}
+                              className="w-20 rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-right text-xs tabular-nums"
+                            />
+                          </label>
                           <button
                             type="button"
                             onClick={() => deleteAddonOption(opt.id)}
-                            className="text-stone-600 hover:text-red-600"
+                            aria-label={`Delete ${opt.name}`}
+                            className="p-1.5 text-stone-600 hover:text-red-600"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>

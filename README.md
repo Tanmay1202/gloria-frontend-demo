@@ -1,30 +1,72 @@
-# Schnitzelz — Zero-Cost Custom Ordering System & Owner Portal (Canada)
+# Schnitzelz online ordering
 
-Custom GloriaFood replacement built for **Schnitzelz (Abbotsford, BC, Canada)** at **$0/month recurring cost**:
-1. **Customer Ordering Website (`/` in `web/`)**: React + Vite + Tailwind storefront with menu categories, **Choices & Add-ons / Substitutes**, Pickup & Dine-In, scheduled fulfillment, Cash/Card at Counter, and **5% BC GST** in CAD.
-2. **Owner Admin Web Portal (`/admin` in `web/`)**: Full web portal matching all mobile app features plus **Sales & Revenue Charts**, **End of Day Report**, **Customer Database + CSV Export**, **Menu & Add-ons CRUD**, **Restaurant Profile & Opening Hours**, and **Website Button Embed + Printable QR Code**.
-3. **Owner Android APK (`android/` -> `Schnitzelz-Orders.apk`)**: Native Kotlin + Jetpack Compose app styled cleanly after GloriaFood (`All | In progress | Ready`, compact rows with live countdowns, `ACCEPT` / `Decline` / `1st order` star indicator / receipt printing via Android `PrintManager`, End of Day report, Menu & Add-ons stock toggles, Auto-print, Profile, and Screen redirect toggle), backed by a Foreground Service + Supabase Realtime WebSocket + continuous alarm ringing.
-4. **Backend (`supabase/`)**: Supabase Free Tier hosted in **`ca-central-1` (Canada Central)** with PostgreSQL, RLS, server-validated `place_order` RPC, and aggregated analytics RPCs.
+Ordering for Schnitzelz (Abbotsford, BC) with no monthly fee. It has four parts:
 
----
+| Part | Folder | What it does |
+| --- | --- | --- |
+| Customer site (`/`) | `web/` | Menu, paid add-ons, pickup, dine-in and delivery, pay at the counter or door, live order status |
+| Owner portal (`/admin`) | `web/` | Orders with a bell, menu, category days, offers, customers, reports, opening hours |
+| Owner Android app | `android/` | Rings loudly for new orders all day; accept, decline, print |
+| Backend | `supabase/` | Database, order rules, owner login, offer emails |
 
-## Live Deployment & Presentation Checklist
+The site is hosted on Cloudflare Pages, which rebuilds it when `main` changes on GitHub.
+It needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Pages settings.
 
-### 1. Push Latest Changes to GitHub & Vercel
+## Tests
+
 ```powershell
-cd D:\gloria-clone
-git add -A
-git commit -m "GloriaFood-familiar APK UI, Choices/Addons, and full /admin portal"
-git push origin main
+npm test --prefix web
 ```
-- **Customer Ordering Site**: `https://<your-vercel-domain>/`
-- **Owner Admin Web Portal**: `https://<your-vercel-domain>/admin` (click **Fill Demo Owner Credentials** or sign in with `owner@maplehearth.ca`)
 
-### 2. Install APK on Owner's Android Phone/Tablet
-- File: `Schnitzelz-Orders.apk` (also at `android/app/build/outputs/apk/debug/app-debug.apk`)
-- Allow Notifications on first launch; optionally enable **Allow Unrestricted Background** in **Settings -> Ring & Sound**.
+```powershell
+npm test --prefix tests/db
+```
 
-### 3. Production Handover Checklist (Before Real Client Launch)
-1. **Rotate Demo Owner Password**: In Supabase Dashboard -> **Authentication -> Users**, update password for `owner@maplehearth.ca` (or add client's email to `auth.users` and `public.restaurant_owners`).
-2. **Build Signed Release APK**: Generate a release `.jks` keystore and run `.\gradlew.bat assembleRelease` in `android/`.
-3. **Customize Profile / Menu / Hours**: Edit everything directly in the **`/admin` -> Menu & Add-ons** and **`/admin` -> Settings & Hours** tabs.
+```powershell
+android\gradlew.bat -p android testReleaseUnitTest
+```
+
+The database tests run the real migrations in memory. They never touch the live database.
+
+## Releasing
+
+Database first, then the site, then the app. The new database rules accept orders from the previous
+site, but the new site needs the new rules.
+
+1. `supabase db push --dry-run`, read what it lists, then `supabase db push`
+2. Push to `main`; Cloudflare publishes the site
+3. `android\gradlew.bat -p android assembleRelease`, then install the APK on the restaurant's device
+
+### Signing the app
+
+Without a key of its own, the app is signed with the debug key of the PC that builds it. To use the
+restaurant's key, create a keystore and add `android/keystore.properties` (ignored by git):
+
+```
+storeFile=release.jks
+storePassword=...
+keyAlias=schnitzelz
+keyPassword=...
+```
+
+Keep a backup of the keystore. Without it, later versions cannot update the installed app. Changing
+from the debug key to a release key means uninstalling the old app once.
+
+## Before the first real customer
+
+1. In Supabase, **Authentication > Users**, create the restaurant's own login with a new password and
+   add its id to the `restaurant_owners` table. Remove the old demo login or change its password: it
+   was published in earlier versions of this repository.
+2. Make the GitHub repository private.
+3. In `/admin`, check opening hours, delivery fee and minimum, phone number and address.
+4. On the restaurant's device, install the app, sign in, allow notifications and unrestricted battery
+   use, and press the test bell.
+5. Place one real order from a phone. Check that it rings, accept it, and mark it completed.
+
+## Everyday notes
+
+- Customers can order only while the restaurant is open. Tick **Closed** in Settings for holidays.
+- **Pause** stops online orders at once. **Out of stock** hides a single dish.
+- If the app shows "Not receiving orders", check the internet, or sign in again.
+- The free Supabase plan pauses a project after about a week with no activity.
+- Export customers and reports from `/admin` regularly, so there is always a copy outside the database.

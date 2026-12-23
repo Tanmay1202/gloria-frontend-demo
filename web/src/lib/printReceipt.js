@@ -110,7 +110,10 @@ export function printOrderReceipt(order, settings) {
 </html>`;
 
   const w = window.open('', '_blank', 'width=400,height=650');
-  if (!w) return;
+  if (!w) {
+    window.alert('Your browser blocked the receipt window. Allow pop-ups for this site, then print again.');
+    return;
+  }
   w.document.open();
   w.document.write(html);
   w.document.close();

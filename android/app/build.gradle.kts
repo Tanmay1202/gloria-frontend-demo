@@ -1,3 +1,11 @@
+import java.util.Properties
+
+// Create android/keystore.properties (never committed) to sign with the restaurant's own key.
+val keystoreFile = rootProject.file("keystore.properties")
+val keystore = Properties().apply {
+    if (keystoreFile.exists()) keystoreFile.inputStream().use { load(it) }
+}
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -13,8 +21,8 @@ android {
         applicationId = "ca.maplehearth.owner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         buildConfigField("String", "SUPABASE_URL", "\"https://mdldnmkucnchmavbaxgy.supabase.co\"")
         buildConfigField(
@@ -22,12 +30,22 @@ android {
             "SUPABASE_ANON_KEY",
             "\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1kbGRubWt1Y25jaG1hdmJheGd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3MDYxNTgsImV4cCI6MjExMzI4MjE1OH0.6W0ve1h23ShOnkHLTtqA8UxwUz7qfxnAfm44H2KM1ms\""
         )
-        buildConfigField("String", "DEMO_OWNER_EMAIL", "\"owner@maplehearth.ca\"")
-        buildConfigField("String", "DEMO_OWNER_PASSWORD", "\"MapleHearth2026!\"")
+    }
+
+    signingConfigs {
+        if (keystoreFile.exists()) {
+            create("release") {
+                storeFile = rootProject.file(keystore.getProperty("storeFile"))
+                storePassword = keystore.getProperty("storePassword")
+                keyAlias = keystore.getProperty("keyAlias")
+                keyPassword = keystore.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -73,4 +91,6 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+
+    testImplementation("junit:junit:4.13.2")
 }

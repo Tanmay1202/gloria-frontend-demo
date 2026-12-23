@@ -11,7 +11,7 @@ export default function AdminWebsiteQrTab({ settings }) {
     QRCode.toDataURL(orderingUrl, { width: 280, margin: 2 }).then(setQrDataUrl).catch(() => {});
   }, [orderingUrl]);
 
-  const embedCode = `<a href="${orderingUrl}" target="_blank" rel="noopener" style="display:inline-block;background:#F58220;color:#fff;font-weight:700;padding:12px 24px;border-radius:10px;text-decoration:none;font-family:sans-serif;">See MENU &amp; Order</a>`;
+  const embedCode = `<a href="${orderingUrl}" target="_blank" rel="noopener" style="display:inline-block;background:#D81F26;color:#fff;font-weight:700;padding:12px 24px;border-radius:10px;text-decoration:none;font-family:sans-serif;">See MENU &amp; Order</a>`;
 
   const copyText = (key, text) => {
     navigator.clipboard.writeText(text);

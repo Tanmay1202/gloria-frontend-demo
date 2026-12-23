@@ -19,7 +19,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,7 +35,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ca.maplehearth.owner.BuildConfig
 
 @Composable
 fun SignInScreen(
@@ -44,8 +42,8 @@ fun SignInScreen(
     errorMessage: String?,
     onSignIn: (email: String, password: String) -> Unit
 ) {
-    var email by remember { mutableStateOf(BuildConfig.DEMO_OWNER_EMAIL) }
-    var password by remember { mutableStateOf(BuildConfig.DEMO_OWNER_PASSWORD) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
 
     Box(
         modifier = Modifier
@@ -145,19 +143,6 @@ fun SignInScreen(
                     } else {
                         Text("SIGN IN", fontWeight = FontWeight.Bold)
                     }
-                }
-
-                OutlinedButton(
-                    onClick = {
-                        email = BuildConfig.DEMO_OWNER_EMAIL
-                        password = BuildConfig.DEMO_OWNER_PASSWORD
-                        onSignIn(BuildConfig.DEMO_OWNER_EMAIL, BuildConfig.DEMO_OWNER_PASSWORD)
-                    },
-                    enabled = !isSigningIn,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text("Use Demo Restaurant Account", fontSize = 13.sp, color = AppColors.Ink)
                 }
             }
         }

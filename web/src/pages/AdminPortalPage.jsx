@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ClipboardList,
   BarChart3,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { webOrderBell } from '../lib/webSound';
+import { mergeOrders, syncSince } from '../lib/orders';
 import AdminOrdersTab from '../components/admin/AdminOrdersTab';
 import AdminReportsTab from '../components/admin/AdminReportsTab';
 import AdminCustomersTab from '../components/admin/AdminCustomersTab';
@@ -41,7 +42,7 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
   const [authReady, setAuthReady] = useState(false);
 
   // Login form
-  const [email, setEmail] = useState('owner@maplehearth.ca');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [signingIn, setSigningIn] = useState(false);
@@ -62,6 +63,11 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
   const [autoRedirectToAll, setAutoRedirectToAll] = useState(true);
   const [actionBusyId, setActionBusyId] = useState(null);
   const [liveStatus, setLiveStatus] = useState('connecting');
+  const [actionError, setActionError] = useState('');
+  const [offline, setOffline] = useState(false);
+  const [soundBlocked, setSoundBlocked] = useState(false);
+  const ordersRef = useRef([]);
+  ordersRef.current = orders;
 
   useEffect(() => {
     if (!supabase) {
@@ -90,12 +96,25 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
       supabase.from('addon_options').select('*').order('sort_order', { ascending: true }),
       supabase.from('menu_category_schedules').select('category, available_days'),
     ]);
-    if (!ordersRes.error && ordersRes.data) setOrders(ordersRes.data);
+    setOffline(Boolean(ordersRes.error));
+    if (!ordersRes.error && ordersRes.data) setOrders((prev) => mergeOrders(prev, ordersRes.data));
     if (!settingsRes.error && settingsRes.data) setSettings(settingsRes.data);
     if (!menuRes.error && menuRes.data) setMenuItems(menuRes.data);
     if (!groupsRes.error && groupsRes.data) setAddonGroups(groupsRes.data);
     if (!optionsRes.error && optionsRes.data) setAddonOptions(optionsRes.data);
     if (!schedulesRes.error && schedulesRes.data) setCategorySchedules(schedulesRes.data);
+  };
+
+  // Asks only for orders that changed since the last check, which keeps the free data allowance safe
+  const failedSyncsRef = useRef(0);
+  const syncOrders = async () => {
+    const since = syncSince(ordersRef.current);
+    let query = supabase.from('orders').select('*').order('updated_at', { ascending: true }).limit(200);
+    if (since) query = query.gte('updated_at', since);
+    const { data, error } = await query;
+    failedSyncsRef.current = error ? failedSyncsRef.current + 1 : 0;
+    setOffline(failedSyncsRef.current >= 2);
+    if (!error && data) setOrders((prev) => mergeOrders(prev, data));
   };
 
   useEffect(() => {
@@ -109,13 +128,7 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
         { event: '*', schema: 'public', table: 'orders' },
         (payload) => {
           if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
-            const row = payload.new;
-            setOrders((prev) => {
-              const filtered = prev.filter((o) => o.id !== row.id);
-              return [row, ...filtered].sort(
-                (a, b) => new Date(b.created_at) - new Date(a.created_at)
-              );
-            });
+            setOrders((prev) => mergeOrders(prev, [payload.new]));
           }
         }
       )
@@ -130,10 +143,22 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
         setLiveStatus(status === 'SUBSCRIBED' ? 'live' : 'syncing');
       });
 
-    // Safety-net sync every 20s
-    const timer = setInterval(loadAdminData, 20000);
+    // Safety net in case the live connection misses something
+    let lastFullLoad = Date.now();
+    const timer = setInterval(syncOrders, 20000);
+    const onVisible = () => {
+      if (document.hidden) return;
+      if (Date.now() - lastFullLoad > 300000) {
+        lastFullLoad = Date.now();
+        loadAdminData();
+      } else {
+        syncOrders();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
       supabase.removeChannel(channel);
     };
   }, [session?.user?.id]);
@@ -151,6 +176,40 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
     }
     return () => webOrderBell.stopLoop();
   }, [session, soundEnabled, pendingUnmutedCount]);
+
+  useEffect(() => {
+    if (!session) return undefined;
+    const check = () => setSoundBlocked(webOrderBell.isBlocked());
+    check();
+    const timer = setInterval(check, 3000);
+    const unlock = () => {
+      webOrderBell.ensureContext();
+      setTimeout(check, 200);
+    };
+    document.addEventListener('pointerdown', unlock);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('pointerdown', unlock);
+    };
+  }, [session]);
+
+  // Scrolling the page over a selected number box must not change a price
+  useEffect(() => {
+    const onWheel = () => {
+      if (document.activeElement?.type === 'number') document.activeElement.blur();
+    };
+    document.addEventListener('wheel', onWheel, { passive: true });
+    return () => document.removeEventListener('wheel', onWheel);
+  }, []);
+
+  const waitingCount = orders.filter((o) => o.status === 'pending').length;
+  useEffect(() => {
+    const base = document.title.replace(/^\(\d+\) New order.*? · /, '');
+    document.title = waitingCount > 0 ? `(${waitingCount}) New order${waitingCount > 1 ? 's' : ''} · ${base}` : base;
+    return () => {
+      document.title = base;
+    };
+  }, [waitingCount]);
 
   const handleSignIn = async (e) => {
     e.preventDefault();
@@ -171,26 +230,32 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
       .select()
       .single();
     setActionBusyId(null);
-    if (!error && data) {
-      setOrders((prev) =>
-        [data, ...prev.filter((o) => o.id !== data.id)].sort(
-          (a, b) => new Date(b.created_at) - new Date(a.created_at)
-        )
-      );
+    if (error || !data) {
+      const code = ordersRef.current.find((o) => o.id === orderId)?.order_code;
+      setActionError(`Order #${code || ''} was not updated. Check the internet connection and try again.`);
+      return;
     }
+    setActionError('');
+    setOrders((prev) => mergeOrders(prev, [data]));
   };
 
   const toggleOpenPaused = async () => {
     if (!settings) return;
     const next = !settings.is_accepting_orders;
     setSettings((s) => ({ ...s, is_accepting_orders: next }));
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('restaurant_settings')
       .update({ is_accepting_orders: next })
       .eq('id', 1)
       .select()
       .single();
-    if (data) setSettings(data);
+    if (error || !data) {
+      setSettings((s) => ({ ...s, is_accepting_orders: !next }));
+      setActionError(`Online orders are still ${next ? 'paused' : 'open'}. The change was not saved, please try again.`);
+      return;
+    }
+    setActionError('');
+    setSettings(data);
   };
 
   if (!isSupabaseConfigured) {
@@ -200,7 +265,7 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
           <h2 className="text-lg font-bold text-ink">Missing Supabase Environment Variables</h2>
           <p className="mt-2 text-muted">
             Configure <code className="font-mono">VITE_SUPABASE_URL</code> and{' '}
-            <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> in Vercel first.
+            <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> in the hosting settings first.
           </p>
         </div>
       </div>
@@ -240,10 +305,12 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
 
           <form onSubmit={handleSignIn} className="mt-6 space-y-3.5">
             <div>
-              <label className="block text-xs font-semibold text-muted">Owner Email</label>
+              <label htmlFor="owner-email" className="block text-xs font-semibold text-muted">Owner Email</label>
               <input
+                id="owner-email"
                 type="email"
                 required
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-stone-200 px-3.5 py-2.5 text-sm focus:border-gloria-500 focus:outline-none"
@@ -251,10 +318,12 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-muted">Password</label>
+              <label htmlFor="owner-password" className="block text-xs font-semibold text-muted">Password</label>
               <input
+                id="owner-password"
                 type="password"
                 required
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter owner password"
@@ -263,7 +332,7 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
             </div>
 
             {authError && (
-              <div className="rounded-xl bg-red-50 p-3 text-xs text-red-700">{authError}</div>
+              <div role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-700">{authError}</div>
             )}
 
             <button
@@ -272,17 +341,6 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
               className="w-full rounded-xl bg-gloria-500 py-3 text-sm font-bold text-white shadow-sm hover:bg-gloria-600 disabled:opacity-60"
             >
               {signingIn ? 'Signing in...' : 'Sign In to Owner Portal'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setEmail('owner@maplehearth.ca');
-                setPassword('MapleHearth2026!');
-              }}
-              className="w-full rounded-xl border border-stone-200 py-2.5 text-xs font-semibold text-ink hover:bg-stone-50"
-            >
-              Fill Demo Owner Credentials
             </button>
           </form>
         </div>
@@ -363,7 +421,8 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="rounded-lg p-1.5 text-ink hover:bg-stone-100 lg:hidden"
+              aria-label="Open menu"
+              className="rounded-lg p-2.5 text-ink hover:bg-stone-100 lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
@@ -427,6 +486,7 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
 
             <button
               type="button"
+              title={settings?.is_accepting_orders !== false ? 'Pause online orders' : 'Start taking orders'}
               onClick={toggleOpenPaused}
               className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
                 settings?.is_accepting_orders !== false
@@ -434,10 +494,41 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
                   : 'bg-amber-100 text-amber-900'
               }`}
             >
-              {settings?.is_accepting_orders !== false ? 'STORE OPEN' : 'STORE PAUSED'}
+              {settings?.is_accepting_orders !== false ? 'Taking orders' : 'Orders paused'}
             </button>
           </div>
         </header>
+
+        {(offline || actionError || (soundEnabled && soundBlocked)) && (
+          <div className="space-y-2 px-4 pt-4 sm:px-6">
+            {offline && (
+              <p role="alert" className="rounded-xl bg-red-600 px-4 py-3 text-sm font-bold text-white">
+                No connection. New orders may not show here until the internet is back.
+              </p>
+            )}
+            {actionError && (
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700"
+              >
+                <span>{actionError}</span>
+                <button type="button" aria-label="Dismiss" onClick={() => setActionError('')}>
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+            {soundEnabled && soundBlocked && (
+              <button
+                type="button"
+                onClick={() => webOrderBell.playChimeOnce()}
+                className="flex w-full items-center gap-2 rounded-xl bg-amber-100 px-4 py-3 text-left text-sm font-bold text-amber-900"
+              >
+                <Volume2 className="h-4 w-4 shrink-0" />
+                Click here to turn on the new-order bell in this browser
+              </button>
+            )}
+          </div>
+        )}
 
         <main className="flex-1 p-4 sm:p-6">
           {activeNav === 'orders' && (
@@ -528,7 +619,7 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
           <div className="flex w-72 flex-col bg-white p-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-stone-100 pb-3">
               <span className="font-bold text-ink">{settings?.name || 'Schnitzelz'} Admin</span>
-              <button type="button" onClick={() => setMobileMenuOpen(false)}>
+              <button type="button" aria-label="Close menu" onClick={() => setMobileMenuOpen(false)}>
                 <X className="h-5 w-5" />
               </button>
             </div>

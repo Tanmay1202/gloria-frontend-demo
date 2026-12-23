@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import CustomerOrderPage from './pages/CustomerOrderPage';
-import AdminPortalPage from './pages/AdminPortalPage';
+
+// Customers never download the owner portal
+const AdminPortalPage = lazy(() => import('./pages/AdminPortalPage'));
 
 function isAdminRoute() {
   if (typeof window === 'undefined') return false;
@@ -25,7 +27,17 @@ export default function App() {
   };
 
   if (adminView) {
-    return <AdminPortalPage onNavigateStorefront={() => navigate('/')} />;
+    return (
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center bg-stone-50 text-sm font-medium text-muted">
+            Loading owner portal...
+          </div>
+        }
+      >
+        <AdminPortalPage onNavigateStorefront={() => navigate('/')} />
+      </Suspense>
+    );
   }
 
   return <CustomerOrderPage onNavigateAdmin={() => navigate('/admin')} />;

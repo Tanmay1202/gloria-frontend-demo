@@ -5,6 +5,7 @@ import BearMascot from './BearMascot';
 
 export default function MenuSection({
   items,
+  dietaryTags,
   categories,
   activeCategory,
   onSelectCategory,
@@ -30,7 +31,8 @@ export default function MenuSection({
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-bark-500" />
             <input
-              type="text"
+              type="search"
+              aria-label="Search the menu"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search schnitzel, burger, poutine..."
@@ -39,12 +41,13 @@ export default function MenuSection({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            {['V', 'GF'].map((tag) => {
+            {dietaryTags.map((tag) => {
               const active = dietaryFilter === tag;
               return (
                 <button
                   key={tag}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => onDietaryChange(active ? null : tag)}
                   className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition sm:px-3 sm:py-2 sm:text-xs ${
                     active
@@ -69,8 +72,9 @@ export default function MenuSection({
               <button
                 key={cat}
                 type="button"
+                aria-pressed={active}
                 onClick={() => onSelectCategory(cat)}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold tracking-wide transition sm:px-4 sm:text-xs ${
+                className={`min-h-[36px] shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-wide transition sm:px-4 sm:text-xs ${
                   active
                     ? 'bg-brand-500 text-white shadow-sm'
                     : 'border border-line bg-white text-bark-500 hover:border-brand-500/40 hover:text-bark-900'
@@ -192,7 +196,7 @@ export default function MenuSection({
                               type="button"
                               onClick={() => onItemClick(item)}
                               aria-label={`${hasAddons ? 'Choose options for' : 'Add'} ${item.name}`}
-                              className="inline-flex w-full items-center justify-center gap-1 rounded-xl bg-brand-500 px-2 py-2 text-xs font-bold text-white transition hover:bg-brand-700 active:scale-[0.98]"
+                              className="inline-flex w-full items-center justify-center min-h-[40px] gap-1 rounded-xl bg-brand-500 px-2 py-2 text-xs font-bold text-white transition hover:bg-brand-700 active:scale-[0.98]"
                             >
                               <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
                               {hasAddons ? 'Options' : 'Add'}

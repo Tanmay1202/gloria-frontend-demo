@@ -8,4 +8,6 @@ android/app/build/
 android/build/
 android/*.jks
 android/*.keystore
+android/keystore.properties
+android/.kotlin/
 *.log
