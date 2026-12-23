@@ -2,14 +2,17 @@ import React, { useMemo, useState } from 'react';
 import { Plus, Pencil, Trash2, X, Check } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { formatCAD, formatPlainAmount } from '../../lib/format';
+import AdminCategoryDaysPanel from './AdminCategoryDaysPanel';
 
 export default function AdminMenuTab({
   menuItems,
   addonGroups,
   addonOptions,
+  categorySchedules,
+  timezone,
   onReloadMenu,
 }) {
-  const [subView, setSubView] = useState('items'); // 'items' | 'addons'
+  const [subView, setSubView] = useState('items'); // 'items' | 'addons' | 'days'
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [editingItem, setEditingItem] = useState(null); // null or item object (with id or null for new)
   const [newGroupName, setNewGroupName] = useState('');
@@ -154,6 +157,15 @@ export default function AdminMenuTab({
           >
             Choices &amp; Addons ({addonGroups.length})
           </button>
+          <button
+            type="button"
+            onClick={() => setSubView('days')}
+            className={`rounded-lg px-4 py-1.5 text-xs font-bold transition ${
+              subView === 'days' ? 'bg-white text-gloria-600 shadow-sm' : 'text-stone-600'
+            }`}
+          >
+            Category days
+          </button>
         </div>
 
         {subView === 'items' && (
@@ -181,7 +193,16 @@ export default function AdminMenuTab({
         )}
       </div>
 
-      {subView === 'items' ? (
+      {subView === 'days' && (
+        <AdminCategoryDaysPanel
+          categories={categories}
+          schedules={categorySchedules}
+          timezone={timezone}
+          onReload={onReloadMenu}
+        />
+      )}
+
+      {subView === 'items' && (
         <>
           <div className="flex gap-1.5 overflow-x-auto pb-1">
             {['All', ...categories].map((c) => (
@@ -282,7 +303,9 @@ export default function AdminMenuTab({
             </div>
           </div>
         </>
-      ) : (
+      )}
+
+      {subView === 'addons' && (
         <div className="space-y-4">
           <form
             onSubmit={createAddonGroup}

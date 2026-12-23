@@ -7,7 +7,7 @@
     scroll-behavior: smooth;
   }
 
-  /* Admin portal uses light surfaces while body uses dark-theme text-cream */
+  /* Admin portal keeps its own ink colour */
   .admin-portal input,
   .admin-portal select,
   .admin-portal textarea {
@@ -40,13 +40,23 @@
   display: none;
 }
 
-/* Subtle Bavarian lozenge (Rauten) hairline divider accent */
-.bavarian-divider {
-  background-image: repeating-linear-gradient(
-    -45deg,
-    rgba(219, 148, 35, 0.22) 0px,
-    rgba(219, 148, 35, 0.22) 6px,
-    rgba(59, 130, 246, 0.14) 6px,
-    rgba(59, 130, 246, 0.14) 12px
-  );
+/* Lilita One ships one weight; stop browsers from faking a bolder one */
+.font-display {
+  font-synthesis: none;
+}
+
+/* Blue-and-white Bavarian lozenges (Rauten) */
+.bavarian-lozenge {
+  background-color: #ffffff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='76'%3E%3Cpath d='M22 0 44 38 22 76 0 38Z' fill='%23CFE5F8'/%3E%3C/svg%3E");
+  background-size: 44px 76px;
+}
+
+/* Red gingham, like the basket paper in the menu photos */
+.gingham {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(90deg, rgba(216, 31, 38, 0.55) 50%, transparent 50%),
+    linear-gradient(rgba(216, 31, 38, 0.55) 50%, transparent 50%);
+  background-size: 16px 16px;
 }

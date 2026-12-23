@@ -57,43 +57,43 @@ function buildPromotionHtml({
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
 </head>
-<body style="margin:0;padding:0;background:#120C09;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#F6EFE6;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#120C09;padding:24px 12px;">
+<body style="margin:0;padding:0;background:#FFFBF3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#2E1A10;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#FFFBF3;padding:24px 12px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;background:#1C130E;border:1px solid #36261E;border-radius:18px;overflow:hidden;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;background:#FFFFFF;border:1px solid #EFDFC6;border-radius:18px;overflow:hidden;">
           <tr>
-            <td style="background:#120C09;border-bottom:2px solid #DB9423;padding:20px 24px;text-align:center;">
-              <div style="font-size:24px;font-weight:800;letter-spacing:0.5px;color:#F6EFE6;">${escapeHtml(restaurantName)}</div>
-              <div style="font-size:12px;color:#DB9423;margin-top:4px;font-weight:600;letter-spacing:1px;text-transform:uppercase;">Bavarian Kitchen · Direct Special</div>
+            <td style="background:#98221F;padding:20px 24px;text-align:center;">
+              <div style="font-size:24px;font-weight:800;letter-spacing:0.5px;color:#FFFFFF;">${escapeHtml(restaurantName)}</div>
+              <div style="font-size:12px;color:#FFD466;margin-top:4px;font-weight:600;">Bavarian Kitchen</div>
             </td>
           </tr>
           <tr>
             <td style="padding:28px 26px;">
-              <p style="margin:0 0 12px;font-size:14px;color:#C5B5A5;">Hi ${escapeHtml(firstName)},</p>
-              <h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;color:#E8A83E;font-weight:800;">${escapeHtml(headline)}</h1>
-              <div style="font-size:15px;line-height:1.6;color:#F6EFE6;">${renderedBody}</div>
+              <p style="margin:0 0 12px;font-size:14px;color:#6B5140;">Hi ${escapeHtml(firstName)},</p>
+              <h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;color:#C2181F;font-weight:800;">${escapeHtml(headline)}</h1>
+              <div style="font-size:15px;line-height:1.6;color:#2E1A10;">${renderedBody}</div>
               ${
                 promoCode
-                  ? `<div style="margin:22px 0;padding:16px;background:#120C09;border:1px dashed #DB9423;border-radius:12px;text-align:center;">
-                      <div style="font-size:11px;text-transform:uppercase;letter-spacing:1.4px;color:#C5B5A5;">Use Promo Code at Checkout</div>
-                      <div style="margin-top:6px;font-size:22px;font-weight:800;letter-spacing:2px;color:#E8A83E;font-family:monospace;">${escapeHtml(promoCode)}</div>
+                  ? `<div style="margin:22px 0;padding:16px;background:#FFF8E6;border:1px dashed #D81F26;border-radius:12px;text-align:center;">
+                      <div style="font-size:12px;color:#6B5140;">Use this code at checkout</div>
+                      <div style="margin-top:6px;font-size:22px;font-weight:800;letter-spacing:2px;color:#C2181F;font-family:monospace;">${escapeHtml(promoCode)}</div>
                     </div>`
                   : ''
               }
               <div style="margin-top:26px;text-align:center;">
-                <a href="${escapeHtml(safeUrl)}" style="display:inline-block;background:#DB9423;color:#120C09;text-decoration:none;font-weight:800;font-size:15px;padding:14px 28px;border-radius:12px;">
+                <a href="${escapeHtml(safeUrl)}" style="display:inline-block;background:#D81F26;color:#FFFFFF;text-decoration:none;font-weight:800;font-size:15px;padding:14px 28px;border-radius:12px;">
                   ${escapeHtml(ctaLabel || 'Order Direct & Save')}
                 </a>
               </div>
             </td>
           </tr>
           <tr>
-            <td style="background:#120C09;border-top:1px solid #36261E;padding:18px 24px;text-align:center;font-size:12px;color:#C5B5A5;">
-              <div style="font-weight:600;color:#F6EFE6;">${escapeHtml(restaurantName)}</div>
+            <td style="background:#FFFBF3;border-top:1px solid #EFDFC6;padding:18px 24px;text-align:center;font-size:12px;color:#6B5140;">
+              <div style="font-weight:600;color:#2E1A10;">${escapeHtml(restaurantName)}</div>
               <div style="margin-top:4px;">${escapeHtml(restaurantAddress)}</div>
               <div style="margin-top:2px;">Phone: ${escapeHtml(restaurantPhone)}</div>
-              <div style="margin-top:10px;font-size:11px;color:#8E7D6E;">You received this message as a customer of ${escapeHtml(restaurantName)}. Reply to opt out anytime.</div>
+              <div style="margin-top:10px;font-size:11px;color:#6B5140;">You received this message as a customer of ${escapeHtml(restaurantName)}. Reply to opt out anytime.</div>
             </td>
           </tr>
         </table>

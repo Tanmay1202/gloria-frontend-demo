@@ -4,7 +4,6 @@ import {
   BarChart3,
   Users,
   Gift,
-  Megaphone,
   UtensilsCrossed,
   Settings,
   QrCode,
@@ -31,8 +30,7 @@ const NAV_ITEMS = [
   { id: 'orders', label: 'Live Orders', icon: ClipboardList },
   { id: 'reports', label: 'Reports & Charts', icon: BarChart3 },
   { id: 'customers', label: 'Customers', icon: Users },
-  { id: 'offers', label: 'Offers & Loyalty', icon: Gift },
-  { id: 'promotions', label: 'Promotions', icon: Megaphone },
+  { id: 'offers', label: 'Offers & Promotions', icon: Gift },
   { id: 'menu', label: 'Menu & Add-ons', icon: UtensilsCrossed },
   { id: 'settings', label: 'Settings & Hours', icon: Settings },
   { id: 'website', label: 'Website & QR', icon: QrCode },
@@ -51,12 +49,14 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
   // Portal state
   const [activeNav, setActiveNav] = useState('orders');
   const [promoAudiencePreset, setPromoAudiencePreset] = useState('all');
+  const [offersView, setOffersView] = useState('offers'); // 'offers' | 'email'
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [orders, setOrders] = useState([]);
   const [settings, setSettings] = useState(null);
   const [menuItems, setMenuItems] = useState([]);
   const [addonGroups, setAddonGroups] = useState([]);
   const [addonOptions, setAddonOptions] = useState([]);
+  const [categorySchedules, setCategorySchedules] = useState([]);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [mutedOrderIds, setMutedOrderIds] = useState([]);
   const [autoRedirectToAll, setAutoRedirectToAll] = useState(true);
@@ -82,18 +82,20 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
 
   const loadAdminData = async () => {
     if (!supabase || !session) return;
-    const [ordersRes, settingsRes, menuRes, groupsRes, optionsRes] = await Promise.all([
+    const [ordersRes, settingsRes, menuRes, groupsRes, optionsRes, schedulesRes] = await Promise.all([
       supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(120),
       supabase.from('restaurant_settings').select('*').eq('id', 1).single(),
       supabase.from('menu_items').select('*').order('sort_order', { ascending: true }),
       supabase.from('addon_groups').select('*').order('sort_order', { ascending: true }),
       supabase.from('addon_options').select('*').order('sort_order', { ascending: true }),
+      supabase.from('menu_category_schedules').select('category, available_days'),
     ]);
     if (!ordersRes.error && ordersRes.data) setOrders(ordersRes.data);
     if (!settingsRes.error && settingsRes.data) setSettings(settingsRes.data);
     if (!menuRes.error && menuRes.data) setMenuItems(menuRes.data);
     if (!groupsRes.error && groupsRes.data) setAddonGroups(groupsRes.data);
     if (!optionsRes.error && optionsRes.data) setAddonOptions(optionsRes.data);
+    if (!schedulesRes.error && schedulesRes.data) setCategorySchedules(schedulesRes.data);
   };
 
   useEffect(() => {
@@ -380,7 +382,9 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
                   liveStatus === 'live' ? 'bg-pine-500' : 'bg-amber-500'
                 }`}
               />
-              {liveStatus === 'live' ? 'LIVE' : 'SYNCING'}
+              <span className="sr-only sm:not-sr-only">
+                {liveStatus === 'live' ? 'LIVE' : 'SYNCING'}
+              </span>
             </span>
           </div>
 
@@ -465,20 +469,38 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
               settings={settings}
               onNavigatePromotions={(preset) => {
                 setPromoAudiencePreset(preset || 'all');
-                setActiveNav('promotions');
+                setOffersView('email');
+                setActiveNav('offers');
               }}
             />
           )}
 
           {activeNav === 'offers' && (
-            <AdminOffersTab menuItems={menuItems} settings={settings} />
-          )}
-
-          {activeNav === 'promotions' && (
-            <AdminPromotionsTab
-              settings={settings}
-              defaultAudience={promoAudiencePreset}
-            />
+            <div className="space-y-5">
+              <div className="inline-flex rounded-xl border border-stone-200 bg-white p-1">
+                {[
+                  { id: 'offers', label: 'Offers' },
+                  { id: 'email', label: 'Email customers' },
+                ].map((view) => (
+                  <button
+                    key={view.id}
+                    type="button"
+                    aria-pressed={offersView === view.id}
+                    onClick={() => setOffersView(view.id)}
+                    className={`rounded-lg px-4 py-2 text-sm font-bold ${
+                      offersView === view.id ? 'bg-ink text-white' : 'text-stone-600 hover:text-ink'
+                    }`}
+                  >
+                    {view.label}
+                  </button>
+                ))}
+              </div>
+              {offersView === 'offers' ? (
+                <AdminOffersTab menuItems={menuItems} settings={settings} />
+              ) : (
+                <AdminPromotionsTab settings={settings} defaultAudience={promoAudiencePreset} />
+              )}
+            </div>
           )}
 
           {activeNav === 'menu' && (
@@ -486,6 +508,8 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
               menuItems={menuItems}
               addonGroups={addonGroups}
               addonOptions={addonOptions}
+              categorySchedules={categorySchedules}
+              timezone={settings?.timezone || 'America/Vancouver'}
               onReloadMenu={loadAdminData}
             />
           )}

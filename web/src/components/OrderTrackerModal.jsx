@@ -89,42 +89,42 @@ export default function OrderTrackerModal({
   }[order.status];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-cocoa-700 bg-cocoa-900 p-6 text-cream shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-bark-900/50 p-4 backdrop-blur-sm">
+      <div className="relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-line bg-white p-6 text-bark-900 shadow-2xl">
         <button
           type="button"
           onClick={onClose}
           aria-label="Close order tracker"
-          className="absolute right-4 top-4 rounded-full p-2 text-almond hover:bg-cocoa-800 hover:text-cream"
+          className="absolute right-4 top-4 rounded-full p-2 text-bark-500 hover:bg-honey-50 hover:text-bark-900"
         >
           <X className="h-5 w-5" />
         </button>
 
         <div className="text-center">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-amberbavaria-500/30 bg-cocoa-950 px-3 py-1 text-xs font-semibold text-amberbavaria-400">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-500/30 bg-cream-50 px-3 py-1 text-xs font-semibold text-brand-600">
             <Clock className="h-3.5 w-3.5" />
             {formatGloriaDateTime(order.created_at, timezone)}
           </span>
-          <p className="mt-3 text-xs font-semibold uppercase tracking-widest text-almond">
+          <p className="mt-3 text-xs font-semibold uppercase tracking-widest text-bark-500">
             Order ID
           </p>
-          <h2 className="mt-1 font-display text-3xl font-bold tracking-tight text-cream tabular-nums sm:text-4xl">
+          <h2 className="mt-1 font-display text-3xl font-bold tracking-tight text-bark-900 tabular-nums sm:text-4xl">
             #{order.order_code}
           </h2>
-          <p className="mt-2 text-sm font-medium text-cream">{statusHeadline}</p>
+          <p className="mt-2 text-sm font-medium text-bark-900">{statusHeadline}</p>
           {order.fulfillment_label && (
-            <p className="mt-1 text-xs font-semibold text-amberbavaria-400">
+            <p className="mt-1 text-xs font-semibold text-brand-600">
               Fulfillment: {order.fulfillment_label}
             </p>
           )}
         </div>
 
         {isCancelled ? (
-          <div className="mt-5 flex items-start gap-3 rounded-2xl border border-crimson/40 bg-crimson/10 p-4 text-sm text-red-200">
+          <div className="mt-5 flex items-start gap-3 rounded-2xl border border-crimson/40 bg-crimson/10 p-4 text-sm text-red-700">
             <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-crimson" />
             <div>
               <p className="font-semibold">Order Declined</p>
-              <p className="mt-0.5 text-xs text-red-300">
+              <p className="mt-0.5 text-xs text-red-700">
                 {order.cancel_reason || 'The kitchen could not fulfill this order right now.'}
               </p>
             </div>
@@ -140,10 +140,10 @@ export default function OrderTrackerModal({
                   <div
                     className={`flex h-10 w-10 items-center justify-center rounded-full border-2 transition ${
                       active
-                        ? 'border-amberbavaria-500 bg-amberbavaria-500 text-cocoa-950 shadow-md'
+                        ? 'border-brand-500 bg-brand-500 text-white shadow-md'
                         : done
                           ? 'border-pine-500 bg-pine-500 text-white'
-                          : 'border-cocoa-700 bg-cocoa-950 text-almond/50'
+                          : 'border-line bg-cream-50 text-bark-500'
                     }`}
                   >
                     <Icon
@@ -154,7 +154,7 @@ export default function OrderTrackerModal({
                   </div>
                   <span
                     className={`mt-1.5 text-[11px] font-semibold ${
-                      active ? 'text-amberbavaria-400' : done ? 'text-pine-500' : 'text-almond/50'
+                      active ? 'text-brand-600' : done ? 'text-pine-600' : 'text-bark-500'
                     }`}
                   >
                     {step.label}
@@ -166,11 +166,11 @@ export default function OrderTrackerModal({
         )}
 
         {isCompleted && (
-          <div className="mt-5 flex items-start gap-3 rounded-2xl border border-pine-500/40 bg-pine-500/15 p-3.5 text-xs text-cream">
-            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-pine-500" />
+          <div className="mt-5 flex items-start gap-3 rounded-2xl border border-pine-500/40 bg-pine-50 p-3.5 text-xs text-bark-900">
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-pine-600" />
             <div>
-              <p className="font-bold text-pine-500">Order Received &amp; Paid</p>
-              <p className="mt-0.5 text-almond">
+              <p className="font-bold text-pine-600">Order Received &amp; Paid</p>
+              <p className="mt-0.5 text-bark-500">
                 Closing automatically in {autoCloseSeconds}s and clearing from your header so you can place a new order anytime.
               </p>
             </div>
@@ -178,17 +178,17 @@ export default function OrderTrackerModal({
         )}
 
         <div className="mt-6 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          <div className="flex items-center gap-2.5 rounded-xl border border-cocoa-700 bg-cocoa-950 p-3">
+          <div className="flex items-center gap-2.5 rounded-xl border border-line bg-cream-50 p-3">
             {order.order_type === 'dine_in' ? (
-              <UtensilsCrossed className="h-4 w-4 text-amberbavaria-400" />
+              <UtensilsCrossed className="h-4 w-4 text-brand-600" />
             ) : order.order_type === 'delivery' ? (
-              <Truck className="h-4 w-4 text-amberbavaria-400" />
+              <Truck className="h-4 w-4 text-brand-600" />
             ) : (
-              <Package className="h-4 w-4 text-amberbavaria-400" />
+              <Package className="h-4 w-4 text-brand-600" />
             )}
             <div>
-              <p className="text-[11px] font-medium uppercase text-almond">Order Type</p>
-              <p className="text-xs font-bold text-cream">
+              <p className="text-[11px] font-medium uppercase text-bark-500">Order Type</p>
+              <p className="text-xs font-bold text-bark-900">
                 {formatOrderTypeLabel(
                   order.order_type,
                   order.table_number,
@@ -197,34 +197,34 @@ export default function OrderTrackerModal({
                 )}
               </p>
               {order.order_type === 'delivery' && order.delivery_instructions && (
-                <p className="mt-0.5 text-[11px] text-almond/80">
+                <p className="mt-0.5 text-[11px] text-bark-500">
                   Note: {order.delivery_instructions}
                 </p>
               )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 rounded-xl border border-cocoa-700 bg-cocoa-950 p-3">
+          <div className="flex items-center gap-2.5 rounded-xl border border-line bg-cream-50 p-3">
             {order.payment_method === 'cash_on_counter' ? (
-              <Banknote className="h-4 w-4 text-amberbavaria-400" />
+              <Banknote className="h-4 w-4 text-brand-600" />
             ) : (
-              <CreditCard className="h-4 w-4 text-amberbavaria-400" />
+              <CreditCard className="h-4 w-4 text-brand-600" />
             )}
             <div>
-              <p className="text-[11px] font-medium uppercase text-almond">Payment</p>
-              <p className="text-xs font-bold text-cream">
+              <p className="text-[11px] font-medium uppercase text-bark-500">Payment</p>
+              <p className="text-xs font-bold text-bark-900">
                 {formatPaymentMethodLabel(order.payment_method, order.order_type)}
               </p>
             </div>
           </div>
         </div>
 
-        <div className="mt-5 rounded-2xl border border-cocoa-700 bg-cocoa-950 p-4">
-          <div className="flex items-center justify-between border-b border-cocoa-700 pb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-almond">
+        <div className="mt-5 rounded-2xl border border-line bg-cream-50 p-4">
+          <div className="flex items-center justify-between border-b border-line pb-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-bark-500">
               Order Items · {order.customer_name}
             </span>
-            <span className="text-xs font-semibold text-amberbavaria-400">
+            <span className="text-xs font-semibold text-brand-600">
               {order.payment_status === 'paid'
                 ? 'Paid'
                 : order.order_type === 'delivery'
@@ -237,19 +237,19 @@ export default function OrderTrackerModal({
             {(order.items || []).map((line, i) => (
               <li key={i} className="flex justify-between gap-3">
                 <div>
-                  <span className="font-bold text-amberbavaria-400">{line.quantity} ×</span>{' '}
-                  <span className="font-medium text-cream">{line.name}</span>
+                  <span className="font-bold text-brand-600">{line.quantity} ×</span>{' '}
+                  <span className="font-medium text-bark-900">{line.name}</span>
                   {(line.addons || []).map((a, idx) => (
-                    <p key={idx} className="pl-5 text-xs text-almond/80">
+                    <p key={idx} className="pl-5 text-xs text-bark-500">
                       {a.group_name}: {a.option_name}
                       {a.price_cents > 0 ? ` (+${formatCAD(a.price_cents)})` : ''}
                     </p>
                   ))}
                   {line.notes && (
-                    <p className="pl-5 text-xs italic text-amberbavaria-400">Note: {line.notes}</p>
+                    <p className="pl-5 text-xs italic text-brand-600">Note: {line.notes}</p>
                   )}
                 </div>
-                <span className="shrink-0 tabular-nums font-semibold text-cream">
+                <span className="shrink-0 tabular-nums font-semibold text-bark-900">
                   {formatCAD(line.line_total_cents)}
                 </span>
               </li>
@@ -257,24 +257,24 @@ export default function OrderTrackerModal({
           </ul>
 
           {order.special_instructions && (
-            <p className="mt-3 rounded-lg border border-amberbavaria-500/30 bg-amberbavaria-500/10 px-3 py-2 text-xs text-amberbavaria-400">
+            <p className="mt-3 rounded-lg border border-brand-500/30 bg-brand-50 px-3 py-2 text-xs text-brand-600">
               <strong>Instructions:</strong> {order.special_instructions}
             </p>
           )}
 
-          <div className="mt-3 space-y-1 border-t border-cocoa-700 pt-3 text-xs text-almond">
+          <div className="mt-3 space-y-1 border-t border-line pt-3 text-xs text-bark-500">
             <div className="flex justify-between">
               <span>Sub-Total</span>
               <span className="tabular-nums">{formatCAD(order.subtotal_cents)}</span>
             </div>
             {Number(order.discount_cents || 0) > 0 && (
-              <div className="flex justify-between font-semibold text-pine-500">
+              <div className="flex justify-between font-semibold text-pine-600">
                 <span>{order.applied_offer_title || 'Offer Discount'}</span>
                 <span className="tabular-nums">-{formatCAD(order.discount_cents)}</span>
               </div>
             )}
             {order.applied_offer_title && Number(order.discount_cents || 0) === 0 && (
-              <div className="flex justify-between font-semibold text-pine-500">
+              <div className="flex justify-between font-semibold text-pine-600">
                 <span>Reward Applied</span>
                 <span>{order.applied_offer_title}</span>
               </div>
@@ -293,9 +293,9 @@ export default function OrderTrackerModal({
               <span>{order.tax_label || 'GST (5%)'}</span>
               <span className="tabular-nums">{formatCAD(order.tax_cents)}</span>
             </div>
-            <div className="flex justify-between pt-1 text-sm font-bold text-cream">
+            <div className="flex justify-between pt-1 text-sm font-bold text-bark-900">
               <span>Total (CAD)</span>
-              <span className="tabular-nums text-amberbavaria-400">{formatCAD(order.total_cents)}</span>
+              <span className="tabular-nums text-brand-600">{formatCAD(order.total_cents)}</span>
             </div>
           </div>
         </div>
@@ -306,7 +306,7 @@ export default function OrderTrackerModal({
               type="button"
               onClick={onRefresh}
               disabled={refreshing}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-cocoa-700 px-3.5 py-2.5 text-xs font-semibold text-cream hover:bg-cocoa-800"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2.5 text-xs font-semibold text-bark-900 hover:bg-honey-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               Refresh Status
@@ -316,7 +316,7 @@ export default function OrderTrackerModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl bg-amberbavaria-500 px-5 py-2.5 text-xs font-bold text-cocoa-950 hover:bg-amberbavaria-400"
+            className="rounded-xl bg-brand-500 px-5 py-2.5 text-xs font-bold text-white hover:bg-brand-700"
           >
             {isCompleted
               ? 'Done · Order Again'

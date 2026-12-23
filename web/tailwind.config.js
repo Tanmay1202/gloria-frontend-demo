@@ -4,23 +4,31 @@ export default {
     extend: {
       fontFamily: {
         sans: ['Plus Jakarta Sans', 'system-ui', '-apple-system', 'sans-serif'],
-        display: ['Playfair Display', 'Georgia', 'serif'],
+        display: ['Lilita One', 'Trebuchet MS', 'sans-serif'],
       },
       colors: {
-        cocoa: {
-          950: '#120C09',
-          900: '#1C130E',
-          800: '#251913',
-          700: '#36261E',
-          600: '#4A352A',
+        // Menu red
+        brand: {
+          50: '#FFF1EE',
+          100: '#FFDDD8',
+          500: '#D81F26',
+          600: '#C2181F',
+          700: '#98221F',
         },
-        amberbavaria: {
-          400: '#E8A83E',
-          500: '#DB9423',
-          600: '#BF7B14',
+        honey: {
+          50: '#FFF8E6',
+          100: '#FFEBB8',
+          300: '#FFD466',
+          500: '#F6B62D',
         },
-        cream: '#F6EFE6',
-        almond: '#C5B5A5',
+        bavaria: {
+          50: '#EEF6FD',
+          100: '#D5E8F9',
+          500: '#2F86CF',
+        },
+        cream: { 50: '#FFFBF3' },
+        bark: { 500: '#6B5140', 900: '#2E1A10' },
+        line: '#EFDFC6',
         crimson: '#D93636',
         surface: '#FFFFFF',
         ink: '#17201C',
