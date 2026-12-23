@@ -1,5 +1,19 @@
 import { ALL_DAYS, formatDays } from './categoryDays.js';
 
+// "Custom" is not a rule of its own: the owner picks who gets it and what they get, and those two
+// choices decide which of the rules below checkout uses.
+export const CUSTOM_KIND = {
+  id: 'custom',
+  title: 'Custom offer',
+  example: 'Your own name and rules, start from scratch',
+};
+
+export const AUDIENCES = [
+  { id: 'everyone', label: 'Everyone' },
+  { id: 'first_order', label: 'New customers' },
+  { id: 'loyalty', label: 'After a number of orders' },
+];
+
 export const OFFER_KINDS = [
   { id: 'discount', title: 'Money off', example: '10% off orders over $30' },
   { id: 'free_item', title: 'Free item on big orders', example: 'Free dessert when they spend $50' },
@@ -87,6 +101,18 @@ export function newOfferForm(kind, menuItems) {
   };
 }
 
+export function newCustomForm(menuItems) {
+  return { ...newOfferForm('discount', menuItems), custom: true, min_subtotal_dollars: '0' };
+}
+
+export const audienceOf = (form) =>
+  form.kind === 'loyalty' || form.kind === 'first_order' ? form.kind : 'everyone';
+
+export function kindFor(audience, rewardType) {
+  if (audience !== 'everyone') return audience;
+  return rewardType === 'free_item' ? 'free_item' : 'discount';
+}
+
 function kindOf(offer) {
   if (offer.rule_type === 'loyalty_milestone') return 'loyalty';
   if (offer.rule_type === 'first_order') return 'first_order';
@@ -94,12 +120,15 @@ function kindOf(offer) {
 }
 
 export function offerToForm(offer, timezone) {
+  // Wording we wrote is left empty, so it follows the numbers when they are edited
+  const auto = autoWording(offer);
+  const own = (key) => (offer[key] === auto[key] ? '' : offer[key] || '');
   return {
     ...newOfferForm(kindOf(offer), []),
     id: offer.id,
-    title: offer.title || '',
-    badge_text: offer.badge_text || '',
-    description: offer.description || '',
+    title: own('title'),
+    badge_text: own('badge_text'),
+    description: own('description'),
     activation_mode: offer.activation_mode || 'auto',
     promo_code: offer.promo_code || '',
     required_prior_orders: String(offer.required_prior_orders || 10),
@@ -126,6 +155,7 @@ export function offerToForm(offer, timezone) {
 export function validateOffer(form) {
   const whole = (v) => /^\d+$/.test(String(v).trim());
   const pct = Number(form.discount_pct);
+  if (form.custom && !form.title.trim()) return 'Give your offer a name.';
   if (form.kind === 'loyalty' && !(whole(form.required_prior_orders) && Number(form.required_prior_orders) >= 1))
     return 'Enter how many orders earn the reward.';
   if (form.reward_type === 'free_item' && !form.reward_menu_item_id) return 'Choose the free item.';
@@ -134,8 +164,8 @@ export function validateOffer(form) {
   if (form.reward_type === 'fixed_discount' && !(toCents(form.discount_dollars) > 0))
     return 'Enter how many dollars off.';
   if (toCents(form.min_subtotal_dollars) < 0) return 'The minimum order cannot be negative.';
-  if (form.kind === 'free_item' && toCents(form.min_subtotal_dollars) <= 0)
-    return 'Enter how much they need to spend.';
+  if (form.kind === 'free_item' && form.activation_mode === 'auto' && toCents(form.min_subtotal_dollars) <= 0)
+    return 'Enter how much they need to spend, or give the free item with a promo code.';
   if (form.activation_mode === 'code' && !form.promo_code.trim()) return 'Type the promo code.';
   if (form.valid_days.length === 0) return 'Pick at least one day.';
   if (form.starts_at && form.ends_at && form.ends_at < form.starts_at)

@@ -175,7 +175,7 @@ export default function AdminMenuTab({
           <button
             type="button"
             onClick={() => setSubView('items')}
-            className={`rounded-lg px-4 py-1.5 text-xs font-bold transition ${
+            className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition sm:px-4 ${
               subView === 'items' ? 'bg-white text-gloria-600 shadow-sm' : 'text-stone-600'
             }`}
           >
@@ -184,7 +184,7 @@ export default function AdminMenuTab({
           <button
             type="button"
             onClick={() => setSubView('addons')}
-            className={`rounded-lg px-4 py-1.5 text-xs font-bold transition ${
+            className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition sm:px-4 ${
               subView === 'addons' ? 'bg-white text-gloria-600 shadow-sm' : 'text-stone-600'
             }`}
           >
@@ -193,7 +193,7 @@ export default function AdminMenuTab({
           <button
             type="button"
             onClick={() => setSubView('days')}
-            className={`rounded-lg px-4 py-1.5 text-xs font-bold transition ${
+            className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition sm:px-4 ${
               subView === 'days' ? 'bg-white text-gloria-600 shadow-sm' : 'text-stone-600'
             }`}
           >
@@ -259,9 +259,9 @@ export default function AdminMenuTab({
               {filteredItems.map((item) => (
                 <div
                   key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 hover:bg-stone-50/50"
+                  className="flex flex-col gap-3 px-4 py-4 hover:bg-stone-50/50 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5"
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3 sm:flex-1">
                     {item.image_url && (
                       <img
                         src={item.image_url}
@@ -270,11 +270,11 @@ export default function AdminMenuTab({
                       />
                     )}
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="rounded bg-stone-100 px-2 py-0.5 text-[10px] font-bold uppercase text-stone-600">
                           {item.category}
                         </span>
-                        <h4 className="font-semibold text-ink">{item.name}</h4>
+                        <h4 className="order-last w-full font-semibold text-ink sm:order-none sm:w-auto">{item.name}</h4>
                         {!item.is_available && (
                           <span className="rounded bg-red-50 px-2 py-0.5 text-[10px] font-bold uppercase text-red-600">
                             Out of stock
@@ -287,8 +287,8 @@ export default function AdminMenuTab({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-4">
-                    <span className="font-bold tabular-nums text-ink">
+                  <div className="flex shrink-0 items-center gap-3 sm:gap-4">
+                    <span className="mr-auto font-bold tabular-nums text-ink sm:mr-0">
                       {formatCAD(item.price_cents)}
                     </span>
 
@@ -542,7 +542,7 @@ function MenuItemEditorModal({ initial, addonGroups, saving, onClose, onSave }) 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/55 p-4 backdrop-blur-sm">
+    <div className="!mt-0 fixed inset-0 z-50 flex items-center justify-center bg-ink/55 p-4 backdrop-blur-sm">
       <form
         onSubmit={(e) => {
           e.preventDefault();

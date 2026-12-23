@@ -794,7 +794,7 @@ export default function AdminCustomersTab({ orders, settings, onNavigatePromotio
 
       {/* Modal 1: Choose Duration & Download Customers Excel (.xlsx) */}
       {exportOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-sm">
+        <div className="!mt-0 fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-sm">
           <div className="w-full max-w-lg rounded-3xl border border-stone-200 bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-2.5">
@@ -940,7 +940,7 @@ export default function AdminCustomersTab({ orders, settings, onNavigatePromotio
 
       {/* Modal 2: Quick Walk-In / Counter Customer Capture */}
       {addModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-sm">
+        <div className="!mt-0 fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-3xl border border-stone-200 bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-ink">Add Walk-In / Phone Guest</h3>
@@ -1023,7 +1023,7 @@ export default function AdminCustomersTab({ orders, settings, onNavigatePromotio
 
       {/* Modal 3: Printable Loyalty QR Flyer for Counter Email Collection */}
       {qrModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-sm">
+        <div className="!mt-0 fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-sm">
           <div className="w-full max-w-sm rounded-3xl border border-stone-200 bg-white p-6 text-center shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-ink">Loyalty Club Email Collector QR</h3>
@@ -1071,7 +1071,7 @@ export default function AdminCustomersTab({ orders, settings, onNavigatePromotio
 
       {/* Customer 360 CRM & Order History Drawer */}
       {selectedCustomer && crmForm && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-ink/50 backdrop-blur-sm">
+        <div className="!mt-0 fixed inset-0 z-50 flex justify-end bg-ink/50 backdrop-blur-sm">
           <div className="flex h-full w-full max-w-lg flex-col overflow-y-auto bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between border-b border-stone-100 pb-4">
               <div>

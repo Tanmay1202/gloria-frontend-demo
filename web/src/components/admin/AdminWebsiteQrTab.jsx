@@ -22,7 +22,7 @@ export default function AdminWebsiteQrTab({ settings }) {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       {/* Direct Link & Website Button Embed */}
-      <div className="space-y-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+      <div className="min-w-0 space-y-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6">
         <h2 className="text-lg font-bold text-ink">Publish on Your Restaurant Website</h2>
         <p className="text-xs text-muted">
           Drop this button onto the client&apos;s existing WordPress / Wix / custom website to replace GloriaFood&apos;s ordering widget with zero monthly cost.
@@ -35,7 +35,7 @@ export default function AdminWebsiteQrTab({ settings }) {
               type="text"
               readOnly
               value={orderingUrl}
-              className="flex-1 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs font-mono text-ink"
+              className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs font-mono text-ink"
             />
             <button
               type="button"

@@ -60,7 +60,7 @@ export default function AdminEmailSetupDialog({ integration, restaurantName, onC
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/55 backdrop-blur-sm sm:items-center sm:p-4">
+    <div className="!mt-0 fixed inset-0 z-50 flex items-end justify-center bg-ink/55 backdrop-blur-sm sm:items-center sm:p-4">
       <div
         role="dialog"
         aria-modal="true"

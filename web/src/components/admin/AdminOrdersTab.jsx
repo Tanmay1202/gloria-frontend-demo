@@ -656,7 +656,7 @@ export default function AdminOrdersTab({
 
       {/* Decline Modal */}
       {declineModalOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-sm">
+        <div className="!mt-0 fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
             <h3 className="text-lg font-bold text-ink">
               Decline Order #{declineModalOrder.order_code}?

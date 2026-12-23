@@ -1,13 +1,27 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Award, ChevronLeft, DollarSign, Gift, Plus, Sparkles, X } from 'lucide-react';
+import {
+  Award,
+  ChevronLeft,
+  DollarSign,
+  Gift,
+  Plus,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { formatCAD, formatGloriaDateTime } from '../../lib/format';
 import { ALL_DAYS, DAYS_OF_WEEK } from '../../lib/categoryDays';
 import {
+  AUDIENCES,
+  CUSTOM_KIND,
   OFFER_KINDS,
+  audienceOf,
   describeOffer,
   formToPayload,
+  kindFor,
   loyaltyProgress,
+  newCustomForm,
   newOfferForm,
   offerStatus,
   offerToForm,
@@ -19,6 +33,7 @@ const KIND_ICONS = {
   free_item: Gift,
   first_order: Sparkles,
   loyalty: Award,
+  custom: SlidersHorizontal,
 };
 
 const STATUS_STYLES = {
@@ -219,7 +234,10 @@ export default function AdminOffersTab({ menuItems, settings }) {
       </div>
 
       {error && (
-        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <p
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+        >
           {error}
         </p>
       )}
@@ -352,7 +370,7 @@ export default function AdminOffersTab({ menuItems, settings }) {
       )}
 
       {dialogOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/55 backdrop-blur-sm sm:items-center sm:p-4">
+        <div className="!mt-0 fixed inset-0 z-50 flex items-end justify-center bg-ink/55 backdrop-blur-sm sm:items-center sm:p-4">
           <div
             role="dialog"
             aria-modal="true"
@@ -365,7 +383,9 @@ export default function AdminOffersTab({ menuItems, settings }) {
                   ? 'What do you want to offer?'
                   : form.id
                     ? 'Edit offer'
-                    : OFFER_KINDS.find((k) => k.id === form.kind).title}
+                    : form.custom
+                      ? CUSTOM_KIND.title
+                      : OFFER_KINDS.find((k) => k.id === form.kind).title}
               </h3>
               <button
                 type="button"
@@ -379,13 +399,19 @@ export default function AdminOffersTab({ menuItems, settings }) {
 
             {!form ? (
               <div className="mt-4 space-y-2.5">
-                {OFFER_KINDS.map((kind) => {
+                {[...OFFER_KINDS, CUSTOM_KIND].map((kind) => {
                   const Icon = KIND_ICONS[kind.id];
                   return (
                     <button
                       key={kind.id}
                       type="button"
-                      onClick={() => setForm(newOfferForm(kind.id, menuItems))}
+                      onClick={() =>
+                        setForm(
+                          kind.id === 'custom'
+                            ? newCustomForm(menuItems)
+                            : newOfferForm(kind.id, menuItems)
+                        )
+                      }
                       className="flex w-full items-center gap-4 rounded-2xl border border-stone-200 p-4 text-left hover:border-gloria-500 hover:bg-gloria-50"
                     >
                       <Icon className="h-6 w-6 shrink-0 text-gloria-600" />
@@ -399,6 +425,44 @@ export default function AdminOffersTab({ menuItems, settings }) {
               </div>
             ) : (
               <form onSubmit={handleSave} noValidate className="mt-4 space-y-5">
+                {form.custom && (
+                  <>
+                    <Field
+                      label="Offer name"
+                      hint="What customers see, for example: Family Friday."
+                    >
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={form.title}
+                        onChange={(e) => update({ title: e.target.value })}
+                        className={inputClass}
+                      />
+                    </Field>
+                    <Field
+                      label="Description (optional)"
+                      hint="This is only wording. The choices below decide what checkout really does."
+                    >
+                      <textarea
+                        rows={2}
+                        value={form.description}
+                        onChange={(e) => update({ description: e.target.value })}
+                        placeholder={preview?.description}
+                        className={inputClass}
+                      />
+                    </Field>
+                  </>
+                )}
+
+                {(form.custom || form.id) && (
+                  <Choices
+                    label="Who gets it?"
+                    value={audienceOf(form)}
+                    onChange={(audience) => update({ kind: kindFor(audience, form.reward_type) })}
+                    options={AUDIENCES}
+                  />
+                )}
+
                 {form.kind === 'loyalty' && (
                   <Field label="Orders needed to earn the reward">
                     <input
@@ -411,15 +475,19 @@ export default function AdminOffersTab({ menuItems, settings }) {
                   </Field>
                 )}
 
-                {form.kind !== 'free_item' && (
+                {(form.custom || form.id || form.kind !== 'free_item') && (
                   <Choices
                     label="What do they get?"
                     value={form.reward_type}
-                    onChange={(reward_type) => update({ reward_type })}
+                    onChange={(reward_type) =>
+                      update({ reward_type, kind: kindFor(audienceOf(form), reward_type) })
+                    }
                     options={[
                       { id: 'pct_discount', label: '% off' },
                       { id: 'fixed_discount', label: '$ off' },
-                      ...(form.kind === 'discount' ? [] : [{ id: 'free_item', label: 'Free item' }]),
+                      ...(form.kind === 'discount' && !form.custom && !form.id
+                        ? []
+                        : [{ id: 'free_item', label: 'Free item' }]),
                     ]}
                   />
                 )}
@@ -502,9 +570,13 @@ export default function AdminOffersTab({ menuItems, settings }) {
                   </Field>
                 )}
 
-                <details className="rounded-2xl border border-stone-200 px-4 py-3">
+                <details
+                  open={form.custom}
+                  className="rounded-2xl border border-stone-200 px-4 py-3"
+                >
                   <summary className="cursor-pointer text-sm font-bold text-ink">
-                    More options <span className="font-normal text-muted">(days, dates, limits, wording)</span>
+                    More options{' '}
+                    <span className="font-normal text-muted">(days, dates, limits, wording)</span>
                   </summary>
                   <div className="mt-4 space-y-4">
                     <fieldset>
@@ -614,15 +686,20 @@ export default function AdminOffersTab({ menuItems, settings }) {
                       Show this offer on the website
                     </Check>
 
-                    <Field label="Name" hint="Leave the wording boxes empty and we write them for you.">
-                      <input
-                        type="text"
-                        value={form.title}
-                        onChange={(e) => update({ title: e.target.value })}
-                        placeholder={preview?.title}
-                        className={inputClass}
-                      />
-                    </Field>
+                    {!form.custom && (
+                      <Field
+                        label="Name"
+                        hint="Leave the wording boxes empty and we write them for you."
+                      >
+                        <input
+                          type="text"
+                          value={form.title}
+                          onChange={(e) => update({ title: e.target.value })}
+                          placeholder={preview?.title}
+                          className={inputClass}
+                        />
+                      </Field>
+                    )}
                     <Field label="Short label">
                       <input
                         type="text"
@@ -633,15 +710,17 @@ export default function AdminOffersTab({ menuItems, settings }) {
                         className={inputClass}
                       />
                     </Field>
-                    <Field label="Description">
-                      <input
-                        type="text"
-                        value={form.description}
-                        onChange={(e) => update({ description: e.target.value })}
-                        placeholder={preview?.description}
-                        className={inputClass}
-                      />
-                    </Field>
+                    {!form.custom && (
+                      <Field label="Description">
+                        <input
+                          type="text"
+                          value={form.description}
+                          onChange={(e) => update({ description: e.target.value })}
+                          placeholder={preview?.description}
+                          className={inputClass}
+                        />
+                      </Field>
+                    )}
                   </div>
                 </details>
 

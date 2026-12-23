@@ -417,7 +417,7 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar */}
         <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-stone-200 bg-white px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -426,11 +426,11 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
             >
               <Menu className="h-5 w-5" />
             </button>
-            <h1 className="text-lg font-bold text-ink">
+            <h1 className="truncate text-base font-bold text-ink sm:text-lg">
               {NAV_ITEMS.find((n) => n.id === activeNav)?.label}
             </h1>
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-1.5 py-1 text-[11px] font-bold sm:px-2.5 sm:py-0.5 ${
                 liveStatus === 'live'
                   ? 'bg-pine-50 text-pine-700'
                   : 'bg-amber-50 text-amber-700'
@@ -447,7 +447,7 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
             {pendingUnmutedCount > 0 && (
               <button
                 type="button"
@@ -458,7 +458,7 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
                 }
                 className="rounded-xl bg-red-600 px-3 py-1.5 text-xs font-bold text-white animate-pulse"
               >
-                Mute Ring
+                Mute<span className="hidden sm:inline"> Ring</span>
               </button>
             )}
 
@@ -494,7 +494,12 @@ export default function AdminPortalPage({ onNavigateStorefront }) {
                   : 'bg-amber-100 text-amber-900'
               }`}
             >
-              {settings?.is_accepting_orders !== false ? 'Taking orders' : 'Orders paused'}
+              <span className="sm:hidden">
+                {settings?.is_accepting_orders !== false ? 'Open' : 'Paused'}
+              </span>
+              <span className="hidden sm:inline">
+                {settings?.is_accepting_orders !== false ? 'Taking orders' : 'Orders paused'}
+              </span>
             </button>
           </div>
         </header>

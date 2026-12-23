@@ -2,7 +2,7 @@
 import { test, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { boot, OWNER } from './db.mjs';
-import { newOfferForm, formToPayload } from '../../web/src/lib/offers.js';
+import { formToPayload, kindFor, newCustomForm, newOfferForm } from '../../web/src/lib/offers.js';
 
 const TZ = 'America/Vancouver';
 const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -37,6 +37,14 @@ const onlyOffer = async (kind, changes = {}) => {
   const slots = k.map((_, i) => `$${i + 1}`).join(',');
   await q(`insert into offers(${k.join(',')}) values(${slots})`, k.map((a) => p[a]));
 };
+const onlyCustomOffer = (audience, reward_type, changes = {}) =>
+  onlyOffer('discount', {
+    ...newCustomForm(menu),
+    title: 'Family Friday',
+    reward_type,
+    kind: kindFor(audience, reward_type),
+    ...changes,
+  });
 const setDays = (category, days) =>
   q(
     `insert into menu_category_schedules(category, available_days) values($1, $2)
@@ -94,6 +102,24 @@ test('loyalty reward is earned, used once, and honoured when its category is clo
   await q(`update orders set status = 'completed'`);
   assert.equal((await order('Schnitzel Burger')).free, true);
   assert.equal((await order('Schnitzel Burger')).free, false);
+});
+
+test('custom offers do at checkout what the owner picked', async () => {
+  await onlyCustomOffer('everyone', 'fixed_discount', { discount_dollars: '3' });
+  assert.equal((await order('Schnitzel Burger')).off, 300);
+  phone += 1;
+  await onlyCustomOffer('first_order', 'free_item');
+  assert.equal((await order('Schnitzel Burger')).free, true);
+  assert.equal((await order('Schnitzel Burger')).free, false);
+  phone += 1;
+  await onlyCustomOffer('everyone', 'free_item', { activation_mode: 'code', promo_code: 'TREAT' });
+  assert.equal((await order('Schnitzel Burger')).free, false);
+  assert.equal((await order('Schnitzel Burger', 1, 'TREAT')).free, true);
+  phone += 1;
+  await onlyCustomOffer('loyalty', 'pct_discount', { required_prior_orders: '1', discount_pct: '50' });
+  assert.equal((await order('Schnitzel Burger')).off, 0);
+  await q(`update orders set status = 'completed'`);
+  assert.equal((await order('Schnitzel Burger')).off, Math.round(burger() * 0.5));
 });
 
 test('an offer runs through its last day and then stops', async () => {

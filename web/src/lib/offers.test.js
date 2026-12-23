@@ -5,6 +5,8 @@ import {
   describeOffer,
   formToPayload,
   loyaltyProgress,
+  kindFor,
+  newCustomForm,
   newOfferForm,
   offerToForm,
   utcToDate,
@@ -97,4 +99,35 @@ test('an unclaimed loyalty reward stays ready until it is used', () => {
   const used = loyaltyProgress(offer, customers, [{ offer_id: 'o', phone_key: '604' }])[0];
   assert.deepEqual([used.ready, used.progress, used.required], [false, 2, 10]);
   assert.equal(loyaltyProgress({ ...offer, is_recurring: false }, customers, [{ offer_id: 'o', phone_key: '604' }]).length, 0);
+});
+
+test('a custom offer turns who and what into the right checkout rule', () => {
+  const save = (audience, reward_type, extra = {}) => {
+    const form = { ...newCustomForm(items), title: 'Family Friday', reward_type, ...extra };
+    return formToPayload({ ...form, kind: kindFor(audience, reward_type) }, items, TZ);
+  };
+  assert.equal(save('everyone', 'pct_discount').rule_type, 'pct_discount');
+  assert.equal(save('everyone', 'fixed_discount').rule_type, 'fixed_discount');
+  assert.equal(save('everyone', 'free_item').rule_type, 'free_item_threshold');
+  assert.equal(save('first_order', 'free_item').rule_type, 'first_order');
+  assert.equal(save('loyalty', 'fixed_discount').rule_type, 'loyalty_milestone');
+  assert.equal(save('everyone', 'pct_discount').title, 'Family Friday');
+});
+
+test('a custom offer needs a name, and never gives free food away by accident', () => {
+  const form = newCustomForm(items);
+  assert.match(validateOffer(form), /name/);
+  const free = { ...form, title: 'Treat', kind: 'free_item', reward_type: 'free_item' };
+  assert.match(validateOffer(free), /spend/);
+  assert.equal(validateOffer({ ...free, activation_mode: 'code', promo_code: 'TREAT' }), '');
+  assert.equal(validateOffer({ ...free, min_subtotal_dollars: '25' }), '');
+});
+
+test('automatic wording follows the numbers when an offer is edited', () => {
+  const saved = formToPayload(newOfferForm('discount', items), items, TZ);
+  const edited = formToPayload({ ...offerToForm(saved, TZ), discount_pct: '20' }, items, TZ);
+  assert.equal(edited.title, '20% off orders of $30+');
+  assert.match(edited.description, /^20% off/);
+  const named = offerToForm({ ...saved, title: 'Oktoberfest' }, TZ);
+  assert.equal(formToPayload({ ...named, discount_pct: '20' }, items, TZ).title, 'Oktoberfest');
 });
