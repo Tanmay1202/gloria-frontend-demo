@@ -2,6 +2,7 @@
 import { test, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { boot, OWNER } from './db.mjs';
 
 let db;
@@ -258,4 +259,26 @@ test('the menu starts with starters and ends with drinks', async () => {
   assert.ok(!list.includes('Kids Meal'));
   const [veal] = await q(`select is_available, category from menu_items where name='Veal Schnitzel'`);
   assert.deepEqual(veal, { is_available: false, category: 'Platters' });
+});
+
+test('substituting veal costs 4.99 on every platter with a meat choice and 2.99 on every burger', async () => {
+  // Running the change twice must not add a second veal option
+  const file = new URL('../../supabase/migrations/20261227000100_veal_substitute.sql', import.meta.url);
+  await db.exec(readFileSync(file, 'utf8'));
+  for (const [group, extra] of [['Select Your Protein', 499], ['Select Your Burger Protein', 299]]) {
+    const dishes = await q(
+      `select m.name, m.price_cents p, m.category from menu_items m join addon_groups g on g.id = any(m.addon_group_ids)
+       where g.name=$1 and m.is_available`,
+      [group]
+    );
+    assert.ok(dishes.length > 5);
+    for (const { name, p, category } of dishes) {
+      assert.equal(category, extra === 499 ? 'Platters' : 'Burgers');
+      const sides = category === 'Platters' ? ['Fries', 'Coleslaw'] : [];
+      const order = await place([await line(name, ['Substitute with Veal', ...sides])]);
+      assert.equal(order.subtotal_cents, p + extra, name);
+    }
+  }
+  const [{ n }] = await q(`select count(*)::int n from addon_options where name='Substitute with Veal'`);
+  assert.equal(n, 2);
 });
