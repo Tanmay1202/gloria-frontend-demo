@@ -1,7 +1,7 @@
 import React from 'react';
-import { Plus, Search, Flame } from 'lucide-react';
+import { Search, Flame } from 'lucide-react';
 import { formatCAD } from '../lib/format';
-import BearMascot from './BearMascot';
+import PlatePhoto from './PlatePhoto';
 
 export default function MenuSection({
   items,
@@ -14,7 +14,6 @@ export default function MenuSection({
   dietaryFilter,
   onDietaryChange,
   cartQuantityByItemId,
-  addonGroupsById,
   onItemClick,
   onInspectItem,
 }) {
@@ -24,7 +23,7 @@ export default function MenuSection({
   };
 
   return (
-    <section className="min-w-0 space-y-4 sm:space-y-6">
+    <section className="min-w-0 space-y-3">
       {/* Search & Dietary Bar (scrolls naturally so phone viewing area stays open) */}
       <div className="rounded-2xl border border-line bg-white p-2.5 shadow-lg sm:p-3.5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
@@ -89,12 +88,11 @@ export default function MenuSection({
 
       {items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line bg-white p-10 text-center">
-          <BearMascot variant="head" className="mx-auto h-24 w-auto" />
-          <p className="mt-3 font-medium text-bark-900">No matching menu items</p>
+          <p className="font-medium text-bark-900">No matching menu items</p>
           <p className="mt-1 text-sm text-bark-500">Try clearing your search or category filter.</p>
         </div>
       ) : (
-        <div className="space-y-6 sm:space-y-10">
+        <div className="space-y-5 sm:space-y-6">
           {categories
             .filter((cat) => activeCategory === 'All' || activeCategory === cat)
             .map((cat) => {
@@ -102,22 +100,18 @@ export default function MenuSection({
               if (catItems.length === 0) return null;
 
               return (
-                <div key={cat} className="space-y-3 sm:space-y-4">
-                  <div className="flex items-center justify-between gap-3 rounded-xl bg-brand-700 px-4 py-2.5 sm:px-5 sm:py-3">
-                    <h2 className="font-display text-xl text-white sm:text-3xl">{cat}</h2>
+                <div key={cat} className="space-y-2.5 sm:space-y-3">
+                  <div className="flex items-center justify-between gap-3 rounded-xl bg-brand-700 px-4 py-2 sm:px-5">
+                    <h2 className="font-display text-xl text-white sm:text-2xl">{cat}</h2>
                     <span className="shrink-0 text-[11px] font-semibold text-white/85 sm:text-xs">
                       {catItems.length} {catItems.length === 1 ? 'dish' : 'dishes'}
                     </span>
                   </div>
 
                   {/* Text first, photo as a side thumbnail, so every dish can be read, not just seen */}
-                  <div className="grid grid-cols-1 gap-2.5 sm:gap-4 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2.5 sm:gap-3 md:grid-cols-2">
                     {catItems.map((item) => {
                       const inCartQty = cartQuantityByItemId[item.id] || 0;
-                      const activeGroups = (item.addon_group_ids || []).filter(
-                        (gid) => addonGroupsById[gid]?.is_available !== false
-                      );
-                      const hasAddons = activeGroups.length > 0;
                       const isSpicy = /spice|spicy|fiery|zinger|chili|thai/i.test(
                         `${item.name} ${item.description || ''}`
                       );
@@ -125,82 +119,93 @@ export default function MenuSection({
                       return (
                         <article
                           key={item.id}
-                          className={`group flex min-w-0 gap-3 rounded-2xl border bg-white p-3 transition sm:gap-4 sm:p-4 ${
+                          className={`flex min-w-0 flex-col gap-2.5 rounded-2xl border bg-white p-3 transition md:last:odd:col-span-2 ${
                             inCartQty > 0
                               ? 'border-brand-500 ring-1 ring-brand-500/40 shadow-lg'
                               : 'border-line hover:border-brand-500/50'
                           }`}
                         >
-                          <div className="flex min-w-0 flex-1 flex-col">
-                            <button
-                              type="button"
-                              onClick={() => handleInspect(item)}
-                              className="text-left"
-                            >
-                              <h3 className="text-[15px] font-bold leading-snug text-bark-900 sm:text-lg">
-                                {item.name}
-                              </h3>
-                              {item.description && (
-                                <p className="mt-1 text-[13px] leading-relaxed text-bark-500 line-clamp-4">
-                                  {item.description}
-                                </p>
-                              )}
-                            </button>
+                          <div
+                            className={`grid flex-1 grid-rows-[1fr_auto] gap-x-3 gap-y-2.5 ${item.image_url ? 'grid-cols-[minmax(0,1fr)_42%] sm:grid-cols-[minmax(0,1fr)_minmax(0,min(42%,11rem))]' : 'grid-cols-1'}`}
+                          >
+                            <div className="col-start-1 row-start-1 min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => handleInspect(item)}
+                                className="w-full text-left"
+                              >
+                                <h3 className="text-[15px] font-bold leading-snug text-bark-900 sm:text-base">
+                                  {item.name}
+                                </h3>
+                                {item.description && (
+                                  <p className="mt-1 text-[13px] leading-snug text-bark-500 line-clamp-5">
+                                    {item.description}
+                                  </p>
+                                )}
+                              </button>
 
-                            {(isSpicy || (item.dietary_tags || []).length > 0) && (
-                              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                                {isSpicy && (
-                                  <span className="inline-flex items-center gap-0.5 rounded border border-red-500/35 bg-red-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-red-700">
-                                    <Flame className="h-2.5 w-2.5 text-red-600" />
-                                    Spicy
+                              {(item.dine_in_only ||
+                                isSpicy ||
+                                (item.dietary_tags || []).length > 0) && (
+                                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                  {item.dine_in_only && (
+                                    <span className="rounded border border-honey-500 bg-honey-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-bark-900">
+                                      Dine-in only
+                                    </span>
+                                  )}
+                                  {isSpicy && (
+                                    <span className="inline-flex items-center gap-0.5 rounded border border-red-500/35 bg-red-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-red-700">
+                                      <Flame className="h-2.5 w-2.5 text-red-600" />
+                                      Spicy
+                                    </span>
+                                  )}
+                                  {(item.dietary_tags || []).map((tag) => (
+                                    <span
+                                      key={tag}
+                                      className="inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-800"
+                                    >
+                                      {tag}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+
+                            <div
+                              className={`${item.image_url ? 'col-span-2 col-start-1 row-start-2 xl:col-span-1 xl:col-start-1' : ''} flex items-center justify-between gap-2`}
+                            >
+                              <p className="text-base font-bold tabular-nums text-brand-600">
+                                {formatCAD(item.price_cents)}
+                                {inCartQty > 0 && (
+                                  <span className="ml-1.5 whitespace-nowrap rounded-full bg-brand-500 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                                    {inCartQty}×
                                   </span>
                                 )}
-                                {(item.dietary_tags || []).map((tag) => (
-                                  <span
-                                    key={tag}
-                                    className="inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-800"
-                                  >
-                                    {tag}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => onItemClick(item)}
+                                aria-label={`Order Now: ${item.name}`}
+                                className="min-h-[40px] shrink-0 rounded-xl bg-brand-500 px-5 py-2 text-xs font-bold text-white transition hover:bg-brand-700 active:scale-[0.98]"
+                              >
+                                Order Now
+                              </button>
+                            </div>
 
-                            <p className="mt-auto pt-2 text-[15px] font-bold tabular-nums text-brand-600 sm:text-base">
-                              {formatCAD(item.price_cents)}
-                              {inCartQty > 0 && (
-                                <span className="ml-2 rounded-full bg-brand-500 px-2 py-0.5 text-[10px] font-extrabold text-white">
-                                  {inCartQty}× in bag
-                                </span>
-                              )}
-                            </p>
-                          </div>
-
-                          <div className="flex w-[6.5rem] shrink-0 flex-col justify-end gap-2 sm:w-32">
                             {item.image_url && (
                               <button
                                 type="button"
                                 onClick={() => handleInspect(item)}
                                 aria-label={`View photo of ${item.name}`}
-                                className="aspect-square w-full overflow-hidden rounded-xl bg-cream-50"
+                                className="col-start-2 row-start-1 xl:row-span-2 xl:row-start-1"
                               >
-                                <img
+                                <PlatePhoto
                                   src={item.image_url}
                                   alt={item.name}
-                                  loading="lazy"
-                                  className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
+                                  className="aspect-[4/3] min-h-full w-full rounded-xl"
                                 />
                               </button>
                             )}
-                            <button
-                              type="button"
-                              onClick={() => onItemClick(item)}
-                              aria-label={`${hasAddons ? 'Choose options for' : 'Add'} ${item.name}`}
-                              className="inline-flex w-full items-center justify-center min-h-[40px] gap-1 rounded-xl bg-brand-500 px-2 py-2 text-xs font-bold text-white transition hover:bg-brand-700 active:scale-[0.98]"
-                            >
-                              <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-                              {hasAddons ? 'Options' : 'Add'}
-                            </button>
                           </div>
                         </article>
                       );

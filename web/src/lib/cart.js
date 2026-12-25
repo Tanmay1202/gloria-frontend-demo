@@ -4,6 +4,11 @@ export function cartLineKey(itemId, optionIds, notes) {
   return `${itemId}::${[...(optionIds || [])].sort().join(',')}::${(notes || '').trim()}`;
 }
 
+// How many options must be picked. If some are sold out, only as many as are left.
+export function picksNeeded(group, offered) {
+  return group.is_required ? Math.min(group.min_select || 1, offered) : 0;
+}
+
 export function packCart(lines) {
   return JSON.stringify(
     lines.map((l) => ({
@@ -40,9 +45,8 @@ export function restoreCart(raw, { menuItems, groups, options }) {
     });
     const missingChoice = itemGroups.some(
       (g) =>
-        g.is_required &&
-        options.some((o) => o.group_id === g.id && o.is_available) &&
-        !addons.some((a) => a?.group_id === g.id)
+        addons.filter((a) => a?.group_id === g.id).length <
+        picksNeeded(g, options.filter((o) => o.group_id === g.id && o.is_available).length)
     );
     if (!item || addons.includes(null) || missingChoice) {
       dropped.push(entry.name || 'An item');

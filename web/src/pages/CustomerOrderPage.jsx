@@ -23,7 +23,7 @@ import MenuSection from '../components/MenuSection';
 import OrderPanel from '../components/OrderPanel';
 import OrderTrackerModal from '../components/OrderTrackerModal';
 import ItemCustomizeModal from '../components/ItemCustomizeModal';
-import BearMascot from '../components/BearMascot';
+import PlatePhoto from '../components/PlatePhoto';
 import { categoryDays, formatDays, isCategoryOpen, todayKey } from '../lib/categoryDays';
 
 const SAVED_ORDER_KEY = 'schnitzelz_last_order';
@@ -155,6 +155,11 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
     if (!offersRes.error && offersRes.data) setStorefrontOffers(offersRes.data);
     setLoading(false);
   };
+
+  // Dishes only served at the table make the whole order dine-in
+  useEffect(() => {
+    if (orderType !== 'dine_in' && cartLines.some((l) => l.item.dine_in_only)) setOrderType('dine_in');
+  }, [orderType, cartLines]);
 
   useEffect(() => {
     if (orderType === 'delivery' && settings?.delivery_enabled === false) {
@@ -620,11 +625,10 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
       <header className="sticky top-0 z-40 border-b border-line bg-cream-50 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:h-16 sm:gap-3 sm:px-6">
           <a href="#top" className="flex min-w-0 shrink-0 items-center gap-2">
-            <BearMascot variant="head" className="h-9 w-auto shrink-0 sm:h-12" />
             <img
-              src="/images/schnitzelz/wordmark-red.png"
+              src="/images/schnitzelz/wordmark-bold.png"
               alt="Schnitzelz"
-              className="h-6 w-auto shrink-0 object-contain sm:h-9"
+              className="h-8 w-auto shrink-0 object-contain sm:h-11"
             />
             <span className="hidden text-xs font-medium tracking-wide text-bark-500 sm:inline">
               Abbotsford, BC
@@ -702,7 +706,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
         </div>
       </header>
 
-      {/* BAVARIAN BEAR HERO */}
+      {/* BAVARIAN HERO */}
       <section id="top" className="bavarian-lozenge relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-r from-white via-white/90 to-white/20" />
 
@@ -721,7 +725,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
                   ? 'Online orders paused'
                   : !store.open
                   ? `Closed${store.opensLabel ? ` · Opens ${store.opensLabel}` : ''}`
-                  : `Open · Ready in ~${settings.estimated_prep_minutes || 20} min`}
+                  : 'Open now'}
               </span>
               {breakfastOpen && (
                 <a
@@ -781,13 +785,13 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
             </div>
           </div>
 
-          <div className="relative mx-auto mt-8 flex w-full max-w-[12rem] justify-center self-end sm:mt-0 sm:max-w-sm lg:col-span-5 lg:-mb-10">
-            <div className="absolute inset-x-0 bottom-0 mx-auto aspect-square w-full rounded-full bg-honey-300" />
-            <BearMascot
-              title="The Schnitzelz bear serving a schnitzel"
-              className="relative -mb-6 w-[88%] sm:-mb-0"
-            />
-          </div>
+          <img
+            src="/images/schnitzelz/holstein-schnitzel.webp"
+            alt="Holstein Schnitzel plate with fries and bean salad"
+            width="1280"
+            height="1081"
+            className="h-auto w-full rounded-3xl border-4 border-honey-300 shadow-xl sm:mx-auto sm:max-w-md lg:col-span-5"
+          />
         </div>
       </section>
 
@@ -796,20 +800,20 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
       {/* SENIOR BREAKFAST PROMO: only on days its category is sold */}
       {seniorBreakfast && (
         <section className="mx-auto w-full max-w-7xl px-3.5 pt-5 sm:px-6 sm:pt-8">
-          <div className="flex items-stretch overflow-hidden rounded-2xl bg-honey-300">
+          <div className="overflow-hidden rounded-2xl bg-honey-300 sm:flex sm:items-center">
             <img
               src={seniorBreakfast.image_url || '/images/schnitzelz/senior-breakfast.webp'}
               alt="Senior Breakfast plate"
-              className="w-2/5 max-w-sm object-cover"
+              className="h-auto w-full sm:w-1/2"
             />
-            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3 p-4 sm:px-8 sm:py-6">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3 p-4 sm:px-8">
               <div>
                 <h2 className="font-display text-xl leading-tight text-bark-900 sm:text-4xl">
                   {seniorBreakfast.name}{' '}
                   <span className="text-brand-600">for {formatCAD(seniorBreakfast.price_cents)}</span>
                 </h2>
                 <p className="mt-1 text-xs font-medium text-bark-900 sm:text-sm">
-                  Good food, good times. Served {breakfastDaysLabel}.
+                  {seniorBreakfast.dine_in_only ? 'Dine-in only. ' : ''}Served {breakfastDaysLabel}.
                 </p>
               </div>
               <button
@@ -817,7 +821,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
                 onClick={() => handleItemClick(seniorBreakfast)}
                 className="rounded-xl bg-brand-500 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700 sm:px-6 sm:py-3 sm:text-sm"
               >
-                Add to order
+                Order Now
               </button>
             </div>
           </div>
@@ -886,20 +890,15 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
             {featuredItems.map((item) => (
               <div
                 key={item.id}
-                className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-white transition hover:border-brand-500/60 sm:rounded-2xl"
+                className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-white transition hover:border-brand-500/60 sm:rounded-2xl"
               >
                 {item.image_url && (
                   <button
                     type="button"
                     onClick={() => setCustomizingItem(item)}
-                    className="relative aspect-[4/3] overflow-hidden bg-cream-50 text-left"
+                    className="relative text-left"
                   >
-                    <img
-                      src={item.image_url}
-                      alt={item.name}
-                      loading="lazy"
-                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                    />
+                    <PlatePhoto src={item.image_url} alt={item.name} className="aspect-[4/3] w-full" />
                     <span className="absolute bottom-1.5 right-1.5 rounded-lg bg-cream-50 px-2 py-0.5 text-[11px] font-bold tabular-nums text-brand-600 ring-1 ring-brand-500/35 sm:hidden">
                       {formatCAD(item.price_cents)}
                     </span>
@@ -938,7 +937,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
                     onClick={() => handleItemClick(item)}
                     className="mt-2.5 w-full rounded-lg border border-brand-500/40 bg-cream-50 py-1.5 text-[11px] font-bold text-brand-600 transition hover:bg-brand-500 hover:text-white sm:mt-4 sm:rounded-xl sm:py-2 sm:text-xs"
                   >
-                    + Order Now
+                    Order Now
                   </button>
                 </div>
               </div>
@@ -983,7 +982,6 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
                 dietaryFilter={dietaryFilter}
                 onDietaryChange={setDietaryFilter}
                 cartQuantityByItemId={cartQuantityByItemId}
-                addonGroupsById={addonGroupsById}
                 onItemClick={handleItemClick}
                 onInspectItem={(item) => setCustomizingItem(item)}
               />
@@ -1095,10 +1093,11 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
       <footer id="hours" className="bg-brand-700 py-12">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 md:grid-cols-3">
           <div>
-            <div className="flex items-center gap-3">
-              <BearMascot variant="head" className="h-14 w-auto" />
-              <span className="font-display text-2xl text-white">Schnitzelz</span>
-            </div>
+            <img
+              src="/images/schnitzelz/wordmark-bold.png"
+              alt="Schnitzelz"
+              className="h-12 w-auto brightness-0 invert"
+            />
             <p className="mt-3 text-xs leading-relaxed text-white/85">
               {settings?.address || '4-33324 South Fraser Way, Abbotsford, BC V2S 2B4'}
             </p>

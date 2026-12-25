@@ -2,6 +2,8 @@ import React, { useMemo, useRef, useState } from 'react';
 import { X, Plus, Minus, Check } from 'lucide-react';
 import { formatCAD } from '../lib/format';
 import { useDialog } from '../lib/useDialog';
+import { picksNeeded } from '../lib/cart';
+import PlatePhoto from './PlatePhoto';
 
 export default function ItemCustomizeModal({
   item,
@@ -65,9 +67,8 @@ export default function ItemCustomizeModal({
 
   const missingGroups = addonGroups.filter(
     (g) =>
-      g.is_required &&
-      (addonOptionsByGroup[g.id] || []).some((o) => o.is_available) &&
-      (selectedByGroup[g.id] || []).length === 0
+      (selectedByGroup[g.id] || []).length <
+      picksNeeded(g, (addonOptionsByGroup[g.id] || []).filter((o) => o.is_available).length)
   );
 
   const handleConfirm = () => {
@@ -93,11 +94,12 @@ export default function ItemCustomizeModal({
       >
         {/* Dish Banner if photo exists */}
         {item.image_url && (
-          <div className="relative h-36 w-full shrink-0 overflow-hidden bg-cream-50">
-            <img
+          <div className="relative shrink-0">
+            <PlatePhoto
               src={item.image_url}
               alt={item.name}
-              className="h-full w-full object-cover"
+              eager
+              className="h-[30dvh] max-h-72 w-full"
             />
             <button
               type="button"
@@ -140,6 +142,8 @@ export default function ItemCustomizeModal({
             if (options.length === 0) return null;
             const picked = selectedByGroup[group.id] || [];
             const single = group.selection_type === 'single';
+            const need = picksNeeded(group, options.length);
+            const full = !single && group.max_select && picked.length >= group.max_select;
             const missing = showMissing && missingGroups.includes(group);
 
             return (
@@ -167,9 +171,11 @@ export default function ItemCustomizeModal({
                         : options.length === 1
                           ? 'Optional'
                           : 'Optional · Choose 1'
-                      : group.max_select
-                        ? `Select up to ${group.max_select}`
-                        : 'Optional'}
+                      : need > 1
+                        ? `${picked.length} of ${need} chosen`
+                        : group.max_select
+                          ? `Select up to ${group.max_select}`
+                          : 'Optional'}
                   </span>
                 </div>
 
@@ -182,8 +188,9 @@ export default function ItemCustomizeModal({
                         type="button"
                         role={single ? 'radio' : 'checkbox'}
                         aria-checked={checked}
+                        disabled={Boolean(full && !checked)}
                         onClick={() => toggleOption(group, opt.id)}
-                        className={`flex w-full items-center justify-between min-h-[44px] rounded-xl border px-3.5 py-2.5 text-left text-sm transition ${
+                        className={`disabled:opacity-50 flex w-full items-center justify-between min-h-[44px] rounded-xl border px-3.5 py-2.5 text-left text-sm transition ${
                           checked
                             ? 'border-brand-500 bg-brand-50 text-bark-900'
                             : missing

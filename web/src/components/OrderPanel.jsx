@@ -79,6 +79,7 @@ export default function OrderPanel({
   const freeDeliveryAbove = settings?.free_delivery_above_cents ?? null;
   const baseDeliveryFee = settings?.delivery_fee_cents ?? 499;
 
+  const dineInOnly = cartLines.find((l) => l.item.dine_in_only)?.item.name;
   const isDelivery = orderType === 'delivery';
   const freeDeliveryUnlocked =
     isDelivery && freeDeliveryAbove != null && subtotalCents >= freeDeliveryAbove;
@@ -243,8 +244,9 @@ export default function OrderPanel({
               <button
                 type="button"
                 aria-pressed={orderType === 'takeaway'}
+                disabled={Boolean(dineInOnly)}
                 onClick={() => onOrderTypeChange('takeaway')}
-                className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-xs font-bold transition sm:text-sm ${
+                className={`disabled:cursor-not-allowed disabled:opacity-40 flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-xs font-bold transition sm:text-sm ${
                   orderType === 'takeaway'
                     ? 'border-brand-500 bg-brand-50 text-brand-600'
                     : 'border-line bg-cream-50 text-bark-500 hover:border-honey-500 hover:text-bark-900'
@@ -272,8 +274,9 @@ export default function OrderPanel({
                 <button
                   type="button"
                   aria-pressed={orderType === 'delivery'}
+                  disabled={Boolean(dineInOnly)}
                   onClick={() => onOrderTypeChange('delivery')}
-                  className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-xs font-bold transition sm:text-sm ${
+                  className={`disabled:cursor-not-allowed disabled:opacity-40 flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-xs font-bold transition sm:text-sm ${
                     orderType === 'delivery'
                       ? 'border-brand-500 bg-brand-50 text-brand-600'
                       : 'border-line bg-cream-50 text-bark-500 hover:border-honey-500 hover:text-bark-900'
@@ -284,6 +287,13 @@ export default function OrderPanel({
                 </button>
               )}
             </div>
+
+            {dineInOnly && (
+              <p className="rounded-lg bg-honey-100 px-2.5 py-2 text-xs font-medium text-bark-900">
+                {dineInOnly} is for dine-in only. Remove it to order pickup
+                {deliveryEnabled ? ' or delivery' : ''}.
+              </p>
+            )}
 
             {orderType === 'dine_in' && (
               <div className="grid grid-cols-2 gap-2 pt-1">

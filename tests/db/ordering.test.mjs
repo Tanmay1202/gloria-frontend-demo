@@ -77,7 +77,7 @@ test('every dish with a meat choice also offers the extra schnitzel', async () =
   const [r] = await q(`select count(*)::int a,
     count(*) filter (where e.id = any(m.addon_group_ids))::int b
     from menu_items m, addon_groups p, addon_groups e
-    where p.name='Select Your Protein' and e.name='Extra Schnitzel' and p.id = any(m.addon_group_ids)`);
+    where p.name in ('Select Your Protein', 'Select Your Burger Protein') and e.name='Extra Schnitzel' and p.id = any(m.addon_group_ids)`);
   assert.deepEqual(r, { a: 23, b: 23 });
 });
 
@@ -92,7 +92,7 @@ test('fries can be swapped for poutine or onion rings, never both', async () => 
 test('a required choice cannot be skipped', async () => {
   const n = await count();
   const items = [await line('Schnitzel Burger')];
-  await assert.rejects(() => place(items), /Select Your Protein/);
+  await assert.rejects(() => place(items), /Select Your Burger Protein/);
   assert.equal(await count(), n);
 });
 
@@ -206,4 +206,56 @@ test('every change to an order is visible to the app and admin sync', async () =
   await q(`update orders set status='preparing' where order_code=$1`, [order.order_code]);
   await db.exec('reset role');
   assert.ok((await read()) > before);
+});
+
+test('platters take any two different sides, no more and no fewer', async () => {
+  const dish = (...sides) => line("Hunter's Schnitzel", ['Pork Schnitzel', ...sides]);
+  const sides = (await groupsOf("Hunter's Schnitzel")).filter((g) => /side/i.test(g.name));
+  assert.equal(sides.length, 1);
+  assert.deepEqual(sides[0].options.map((o) => o.name).sort(), ['Beans Salad', 'Coleslaw', 'Fries', 'Mash Potatoes']);
+  const one = [await dish('Fries')];
+  await assert.rejects(() => place(one), /choose 2/);
+  const three = [await dish('Fries', 'Coleslaw', 'Beans Salad')];
+  await assert.rejects(() => place(three), /only choose 2/);
+  assert.ok(await place([await dish('Fries', 'Mash Potatoes')]));
+  assert.ok(await place([await dish('Beans Salad', 'Coleslaw')]));
+  await q(`update addon_options set is_available=false where group_id=$1 and name <> 'Fries'`, [sides[0].id]);
+  assert.ok(await place([await dish('Fries')]));
+  await q('update addon_options set is_available=true where group_id=$1', [sides[0].id]);
+});
+
+test('Senior Breakfast can only be ordered for dine-in', async () => {
+  const days = await q('select category, available_days from menu_category_schedules');
+  await q('update menu_category_schedules set available_days=$1', [DAYS]);
+  const n = await count();
+  const items = [await line('Senior Breakfast')];
+  await assert.rejects(() => place(items), /dine-in only/);
+  await assert.rejects(
+    () => place([{ ...items[0], quantity: 9 }], { p_order_type: 'delivery', p_delivery_address: '1 Test Street, Abbotsford' }),
+    /dine-in only/
+  );
+  assert.equal(await count(), n);
+  assert.ok(await place(items, { p_order_type: 'dine_in' }));
+  for (const d of days) {
+    await q('update menu_category_schedules set available_days=$1 where category=$2', [d.available_days, d.category]);
+  }
+});
+
+test('beef is a paid burger choice once it is switched on, and never on platters', async () => {
+  const beef = [await line('Schnitzel Burger', ['Substitute with Beef'])];
+  await assert.rejects(() => place(beef));
+  await q(`update addon_options set is_available=true where name='Substitute with Beef'`);
+  const [{ p }] = await q(`select price_cents p from menu_items where name='Schnitzel Burger'`);
+  assert.equal((await place(beef)).subtotal_cents, p + 199);
+  await assert.rejects(() => optionId('Vienna Schnitzel', 'Substitute with Beef'));
+});
+
+test('the menu starts with starters and ends with drinks', async () => {
+  const rows = await q('select category from menu_items group by category order by min(sort_order)');
+  const list = rows.map((r) => r.category);
+  assert.deepEqual(list.slice(0, 4), ['Appetizers & Kids Meals', 'Salads', 'Burgers', 'Platters']);
+  assert.equal(list.at(-1), 'Drinks');
+  assert.ok(!list.includes('Kids Meal'));
+  const [veal] = await q(`select is_available, category from menu_items where name='Veal Schnitzel'`);
+  assert.deepEqual(veal, { is_available: false, category: 'Platters' });
 });

@@ -78,6 +78,7 @@ export default function AdminMenuTab({
       price_cents: Math.max(0, Math.round(Number.parseFloat(form.priceDollars || '0') * 100)),
       dietary_tags: form.dietaryTags,
       is_available: form.isAvailable,
+      dine_in_only: form.dineInOnly,
       addon_group_ids: form.addonGroupIds,
       image_url: form.imageUrl?.trim() || null,
       sort_order: Number(form.sortOrder) || 100,
@@ -213,9 +214,10 @@ export default function AdminMenuTab({
                 priceDollars: '14.95',
                 dietaryTags: [],
                 isAvailable: true,
+                dineInOnly: false,
                 addonGroupIds: [],
                 imageUrl: '',
-                sortOrder: (menuItems.length + 1) * 10,
+                sortOrder: Math.max(0, ...menuItems.map((m) => m.sort_order || 0)) + 10,
               })
             }
             className="inline-flex items-center gap-1.5 rounded-xl bg-gloria-500 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-gloria-600"
@@ -313,6 +315,7 @@ export default function AdminMenuTab({
                           priceDollars: formatPlainAmount(item.price_cents),
                           dietaryTags: item.dietary_tags || [],
                           isAvailable: item.is_available,
+                          dineInOnly: item.dine_in_only === true,
                           addonGroupIds: item.addon_group_ids || [],
                           imageUrl: item.image_url || '',
                           sortOrder: item.sort_order || 100,
@@ -385,7 +388,11 @@ export default function AdminMenuTab({
                       <h4 className="font-bold text-ink">{group.name}</h4>
                       <p className="text-xs text-muted">
                         {group.selection_type === 'single' ? 'Single select' : 'Multi select'}
-                        {group.max_select ? ` · Max ${group.max_select}` : ''}
+                        {group.min_select > 1 && group.min_select === group.max_select
+                          ? ` · Pick exactly ${group.max_select}`
+                          : group.max_select
+                            ? ` · Max ${group.max_select}`
+                            : ''}
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
@@ -616,6 +623,16 @@ function MenuItemEditorModal({ initial, addonGroups, saving, onClose, onSave }) 
               className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-xs focus:border-gloria-500 focus:outline-none"
             />
           </div>
+
+          <label className="flex cursor-pointer items-center gap-2.5 font-semibold text-ink">
+            <input
+              type="checkbox"
+              checked={form.dineInOnly}
+              onChange={(e) => setForm({ ...form, dineInOnly: e.target.checked })}
+              className="h-4 w-4 rounded border-stone-300 text-pine-500"
+            />
+            Dine-in only (no pickup or delivery)
+          </label>
 
           <div>
             <label className="block text-xs font-semibold text-muted">Dietary Tags</label>

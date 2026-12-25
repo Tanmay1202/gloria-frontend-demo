@@ -74,7 +74,7 @@ export function prepMinutes(settings, orderType) {
 }
 
 export function buildTimeSlots({ hours, timezone = 'America/Vancouver', prep = 20, now = new Date() }) {
-  const slots = [`ASAP (~${prep} min)`];
+  const slots = ['ASAP'];
   const { closesAt } = storeStatus(hours, timezone, now);
   const { minutes } = localNow(timezone, now);
   const last = Math.min(closesAt ?? 0, 1439);

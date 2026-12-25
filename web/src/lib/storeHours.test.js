@@ -34,12 +34,12 @@ test('closing after midnight belongs to the previous day', () => {
 
 test('times start after prep time and stop at closing', () => {
   const slots = buildTimeSlots({ hours: HOURS, timezone: TZ, prep: 20, now: at('2026-12-23T20:05:00') });
-  assert.deepEqual(slots, ['ASAP (~20 min)', 'Today - 08:30PM', 'Today - 08:45PM', 'Today - 09:00PM']);
+  assert.deepEqual(slots, ['ASAP', 'Today - 08:30PM', 'Today - 08:45PM', 'Today - 09:00PM']);
 });
 
 test('only ASAP is offered right before closing, and noon is PM', () => {
   assert.deepEqual(buildTimeSlots({ hours: HOURS, timezone: TZ, prep: 20, now: at('2026-12-23T20:50:00') }), [
-    'ASAP (~20 min)',
+    'ASAP',
   ]);
   const noon = buildTimeSlots({ hours: HOURS, timezone: TZ, prep: 20, now: at('2026-12-23T11:35:00') });
   assert.equal(noon[1], 'Today - 12:00PM');

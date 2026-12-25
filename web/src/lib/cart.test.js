@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cartLineKey, packCart, requestFor, restoreCart } from './cart.js';
+import { cartLineKey, packCart, picksNeeded, requestFor, restoreCart } from './cart.js';
 
 const burger = { id: 'b', name: 'Burger', price_cents: 1299, addon_group_ids: ['g1'] };
 const data = {
@@ -37,6 +37,18 @@ test('sold-out dishes and choices are dropped and named', () => {
 
 test('a dish missing a newly required choice is dropped', () => {
   assert.deepEqual(restoreCart(packCart([line({ addons: [] })]), data).dropped, ['Burger']);
+});
+
+test('pick-any-2 needs two, or fewer when the kitchen is out of the rest', () => {
+  const sides = { is_required: true, min_select: 2 };
+  assert.equal(picksNeeded(sides, 4), 2);
+  assert.equal(picksNeeded(sides, 1), 1);
+  assert.equal(picksNeeded(sides, 0), 0);
+  assert.equal(picksNeeded({ is_required: true }, 4), 1);
+  assert.equal(picksNeeded({ is_required: false, min_select: 2 }, 4), 0);
+  const two = { ...data, groups: [{ ...data.groups[0], selection_type: 'multiple', min_select: 2 }],
+    options: data.options.map((o) => ({ ...o, is_available: true })) };
+  assert.deepEqual(restoreCart(packCart([line()]), two).dropped, ['Burger']);
 });
 
 test('broken storage is ignored', () => {
