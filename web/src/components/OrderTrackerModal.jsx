@@ -13,6 +13,7 @@ import {
   Package,
   Truck,
 } from 'lucide-react';
+import StampCard from './StampCard';
 import { useDialog } from '../lib/useDialog';
 import {
   formatCAD,
@@ -37,6 +38,7 @@ const STATUS_INDEX = {
 
 export default function OrderTrackerModal({
   order,
+  stamps,
   timezone,
   phone,
   onClose,
@@ -50,14 +52,14 @@ export default function OrderTrackerModal({
   const isCompleted = order?.status === 'completed';
   const isCancelled = order?.status === 'cancelled';
   const isTerminal = isCompleted || isCancelled;
-  const [autoCloseSeconds, setAutoCloseSeconds] = useState(6);
+  const [autoCloseSeconds, setAutoCloseSeconds] = useState(15);
 
   useEffect(() => {
     if (!isCompleted) {
-      setAutoCloseSeconds(6);
+      setAutoCloseSeconds(15);
       return undefined;
     }
-    setAutoCloseSeconds(6);
+    setAutoCloseSeconds(15);
     const interval = setInterval(() => {
       setAutoCloseSeconds((prev) => {
         if (prev <= 1) {
@@ -199,6 +201,15 @@ export default function OrderTrackerModal({
               </p>
             </div>
           </div>
+        )}
+
+        {!isCancelled && (
+          <StampCard
+            className="mt-5"
+            stamps={stamps}
+            pressLast={isCompleted}
+            note={isCompleted ? 'Thank you! See you again soon.' : 'This order earns a stamp once it is completed.'}
+          />
         )}
 
         <div className="mt-6 grid grid-cols-1 gap-2.5 sm:grid-cols-2">

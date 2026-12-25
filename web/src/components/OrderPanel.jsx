@@ -54,6 +54,11 @@ export default function OrderPanel({
   promoCode,
   onApplyPromoCode,
   offerStatus,
+  pairings = [],
+  onAddItem,
+  onEditLine,
+  rememberMe,
+  onRememberMeChange,
   onIncrementLine,
   onDecrementLine,
   onClearCart,
@@ -100,6 +105,9 @@ export default function OrderPanel({
       ? 'at Counter'
       : 'at Pickup Counter';
 
+  const welcomeOffer = (offerStatus?.offers || []).find(
+    (o) => o.rule_type === 'first_order' && !o.eligible && o.reason !== 'First-time guests only'
+  );
   const loyaltyOffer = (offerStatus?.offers || []).find((o) => o.rule_type === 'loyalty_milestone');
 
   const errorBox = errorMessage && (
@@ -116,7 +124,9 @@ export default function OrderPanel({
     <div className="rounded-2xl border border-line bg-white p-4 text-bark-900 shadow-2xl sm:p-5">
       <div className="flex items-center justify-between border-b border-line pb-3.5">
         <div className="flex items-center gap-2.5">
-          <ShoppingBag className="h-5 w-5 text-brand-600" />
+          <span data-order-target className="inline-flex">
+            <ShoppingBag className="h-5 w-5 text-brand-600" />
+          </span>
           <h2 className="font-display text-xl font-bold text-bark-900">Your Order</h2>
         </div>
         {cartLines.length > 0 && (
@@ -189,9 +199,21 @@ export default function OrderPanel({
                     {line.notes && (
                       <p className="mt-0.5 text-xs italic text-brand-600">“{line.notes}”</p>
                     )}
-                    <p className="mt-1 text-xs font-bold tabular-nums text-brand-600">
-                      {formatCAD(lineTotal)}
-                    </p>
+                    <div className="mt-1 flex items-center gap-3">
+                      <span className="text-xs font-bold tabular-nums text-brand-600">
+                        {formatCAD(lineTotal)}
+                      </span>
+                      {(line.item.addon_group_ids || []).length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => onEditLine(line)}
+                          aria-label={`Edit ${line.item.name}`}
+                          className="-my-1.5 px-1 py-1.5 text-xs font-semibold text-bark-900 underline underline-offset-2 hover:text-brand-600"
+                        >
+                          Edit
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1 rounded-lg border border-line bg-white p-0.5">
@@ -235,6 +257,40 @@ export default function OrderPanel({
 
       {cartLines.length > 0 && (
         <>
+          {pairings.length > 0 && (
+            <div className="mt-3">
+              <p className="text-xs font-semibold text-bark-900">Goes well with this</p>
+              <ul className="mt-1.5 grid grid-cols-1 gap-2">
+                {pairings.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => onAddItem(item)}
+                      aria-label={`Add ${item.name}`}
+                      className="flex w-full items-center gap-2.5 rounded-xl border border-dashed border-honey-500 bg-honey-50 p-2 text-left transition hover:bg-honey-100"
+                    >
+                      {item.image_url && (
+                        <img
+                          src={item.image_url}
+                          alt=""
+                          loading="lazy"
+                          className="h-10 w-10 shrink-0 rounded-lg object-cover"
+                        />
+                      )}
+                      <span className="min-w-0 flex-1 text-sm font-semibold text-bark-900">
+                        {item.name}
+                      </span>
+                      <span className="text-xs font-bold tabular-nums text-bark-900">
+                        {formatCAD(item.price_cents)}
+                      </span>
+                      <Plus className="h-4 w-4 shrink-0 text-brand-600" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* 2. Order Type: Pickup | Dine-In | Delivery */}
           <div className="mt-4 space-y-2">
             <label className="block text-[11px] font-bold uppercase tracking-wider text-bark-500">
@@ -283,7 +339,12 @@ export default function OrderPanel({
                   }`}
                 >
                   <Truck className="h-4 w-4 shrink-0" />
-                  Delivery
+                  <span>
+                    Delivery
+                    <span className="block text-[11px] font-semibold tabular-nums">
+                      {baseDeliveryFee > 0 ? `+${formatCAD(baseDeliveryFee)}` : 'Free'}
+                    </span>
+                  </span>
                 </button>
               )}
             </div>
@@ -487,6 +548,19 @@ export default function OrderPanel({
               />
             </label>
 
+            <label className="flex min-h-[40px] cursor-pointer items-center gap-2.5 text-xs text-bark-900">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => onRememberMeChange(e.target.checked)}
+                className="h-4 w-4 shrink-0 accent-brand-500"
+              />
+              <span>
+                Remember my details and order for next time
+                <span className="block text-[11px] text-bark-500">Saved only on this device</span>
+              </span>
+            </label>
+
             {isDelivery && (
               <div className="space-y-2 pt-0.5">
                 <label className="block text-xs font-semibold text-bark-900">
@@ -568,6 +642,16 @@ export default function OrderPanel({
                       ? `Free reward included: ${bestOffer.reward_item_name || 'Complimentary item'}!`
                       : `Saving ${formatCAD(discountCents)} on this order`}
                   </p>
+                </div>
+              </div>
+            )}
+
+            {!bestOffer && welcomeOffer && (
+              <div className="flex items-start gap-2 rounded-xl bg-honey-50 p-2.5 text-xs text-bark-900">
+                <Gift className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
+                <div>
+                  <p className="font-bold">{welcomeOffer.title}</p>
+                  <p className="text-bark-500">{welcomeOffer.reason}</p>
                 </div>
               </div>
             )}

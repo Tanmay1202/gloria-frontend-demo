@@ -9,6 +9,22 @@ export function picksNeeded(group, offered) {
   return group.is_required ? Math.min(group.min_select || 1, offered) : 0;
 }
 
+/** Saves an edited line in its place, joining it with an identical line if there now is one. */
+export function replaceLine(lines, oldKey, { item, quantity, notes, addons }) {
+  const key = cartLineKey(
+    item.id,
+    addons.map((a) => a.id),
+    notes
+  );
+  const twin = key !== oldKey && lines.find((l) => l.key === key);
+  if (twin) {
+    return lines
+      .filter((l) => l.key !== oldKey)
+      .map((l) => (l === twin ? { ...l, quantity: Math.min(50, l.quantity + quantity) } : l));
+  }
+  return lines.map((l) => (l.key === oldKey ? { key, item, quantity, notes, addons } : l));
+}
+
 export function packCart(lines) {
   return JSON.stringify(
     lines.map((l) => ({

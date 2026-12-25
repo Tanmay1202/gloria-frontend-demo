@@ -9,6 +9,7 @@ export default function ItemCustomizeModal({
   item,
   addonGroups,
   addonOptionsByGroup,
+  editing,
   onClose,
   onConfirm,
 }) {
@@ -20,12 +21,15 @@ export default function ItemCustomizeModal({
     const initial = {};
     for (const g of addonGroups) {
       const open = (addonOptionsByGroup[g.id] || []).filter((o) => o.is_available);
-      if (g.is_required && open.length === 1) initial[g.id] = [open[0].id];
+      const before = (editing?.addons || []).map((a) => a.id);
+      const kept = open.filter((o) => before.includes(o.id)).map((o) => o.id);
+      if (kept.length > 0) initial[g.id] = kept;
+      else if (g.is_required && open.length === 1) initial[g.id] = [open[0].id];
     }
     return initial;
   });
-  const [quantity, setQuantity] = useState(1);
-  const [notes, setNotes] = useState('');
+  const [quantity, setQuantity] = useState(editing?.quantity || 1);
+  const [notes, setNotes] = useState(editing?.notes || '');
 
   const selectedOptions = useMemo(() => {
     const list = [];
@@ -90,7 +94,7 @@ export default function ItemCustomizeModal({
         aria-modal="true"
         aria-label={item.name}
         tabIndex={-1}
-        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-line bg-white text-bark-900 shadow-2xl focus:outline-none sm:rounded-3xl"
+        className="sheet-in flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-line bg-white text-bark-900 shadow-2xl focus:outline-none sm:rounded-3xl"
       >
         {/* Dish Banner if photo exists */}
         {item.image_url && (
@@ -99,7 +103,7 @@ export default function ItemCustomizeModal({
               src={item.image_url}
               alt={item.name}
               eager
-              className="h-[30dvh] max-h-72 w-full"
+              className="dish-photo-open h-[30dvh] max-h-72 w-full"
             />
             <button
               type="button"
@@ -267,7 +271,7 @@ export default function ItemCustomizeModal({
           >
             {showMissing && missingGroups.length > 0
               ? `Choose: ${missingGroups[0].name}`
-              : `Add to order · ${formatCAD(lineTotalCents)}`}
+              : `${editing ? 'Save changes' : 'Add to order'} · ${formatCAD(lineTotalCents)}`}
           </button>
         </div>
       </div>

@@ -16,7 +16,7 @@ const toMinutes = (hhmm) => {
   return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
 };
 
-const clock = (minutes) => {
+export const clock = (minutes) => {
   const h = Math.floor(minutes / 60) % 24;
   return `${h % 12 || 12}:${String(minutes % 60).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
 };

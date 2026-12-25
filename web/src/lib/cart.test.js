@@ -1,22 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cartLineKey, packCart, picksNeeded, requestFor, restoreCart } from './cart.js';
+import {
+  cartLineKey,
+  packCart,
+  picksNeeded,
+  requestFor,
+  restoreCart,
+  replaceLine,
+} from './cart.js';
 
 const burger = { id: 'b', name: 'Burger', price_cents: 1299, addon_group_ids: ['g1'] };
 const data = {
   menuItems: [burger],
-  groups: [{ id: 'g1', name: 'Protein', selection_type: 'single', is_required: true, is_available: true }],
+  groups: [
+    { id: 'g1', name: 'Protein', selection_type: 'single', is_required: true, is_available: true },
+  ],
   options: [
     { id: 'o1', group_id: 'g1', name: 'Pork', price_cents: 0, is_available: true },
     { id: 'o2', group_id: 'g1', name: 'Turkey', price_cents: 199, is_available: false },
   ],
 };
 const line = (over = {}) => ({
-  key: 'x', item: burger, quantity: 2, notes: 'no mayo',
-  addons: [{ id: 'o1', group_id: 'g1', group_name: 'Protein', name: 'Pork', price_cents: 0 }], ...over,
+  key: 'x',
+  item: burger,
+  quantity: 2,
+  notes: 'no mayo',
+  addons: [{ id: 'o1', group_id: 'g1', group_name: 'Protein', name: 'Pork', price_cents: 0 }],
+  ...over,
 });
 
-test('a saved cart comes back with today\'s prices', () => {
+test("a saved cart comes back with today's prices", () => {
   const saved = packCart([line({ item: { ...burger, price_cents: 1 } })]);
   const { lines, dropped } = restoreCart(saved, data);
   assert.equal(lines.length, 1);
@@ -46,8 +59,11 @@ test('pick-any-2 needs two, or fewer when the kitchen is out of the rest', () =>
   assert.equal(picksNeeded(sides, 0), 0);
   assert.equal(picksNeeded({ is_required: true }, 4), 1);
   assert.equal(picksNeeded({ is_required: false, min_select: 2 }, 4), 0);
-  const two = { ...data, groups: [{ ...data.groups[0], selection_type: 'multiple', min_select: 2 }],
-    options: data.options.map((o) => ({ ...o, is_available: true })) };
+  const two = {
+    ...data,
+    groups: [{ ...data.groups[0], selection_type: 'multiple', min_select: 2 }],
+    options: data.options.map((o) => ({ ...o, is_available: true })),
+  };
   assert.deepEqual(restoreCart(packCart([line()]), two).dropped, ['Burger']);
 });
 
@@ -79,4 +95,26 @@ test('pressing the button again keeps the same id, even when the discount or tim
   const moreFood = { ...order, p_items: [{ menu_item_id: 'a', quantity: 2 }] };
   assert.notEqual(requestFor(moreFood, first, 60000, newId).id, first.id);
   assert.notEqual(requestFor(order, first, 1000 + 31 * 60 * 1000, newId).id, first.id);
+});
+
+test('editing a line changes it in place, and joins an identical one', () => {
+  const dish = { id: 'x' };
+  const line = (key, quantity) => ({ key, item: dish, quantity, notes: '', addons: [] });
+  const lines = [line('x::a::', 1), line('x::b::', 2)];
+  const edit = (id) => ({ item: dish, quantity: 3, notes: '', addons: [{ id }] });
+  assert.deepEqual(
+    replaceLine(lines, 'x::a::', edit('c')).map((l) => [l.key, l.quantity]),
+    [
+      ['x::c::', 3],
+      ['x::b::', 2],
+    ]
+  );
+  assert.deepEqual(
+    replaceLine(lines, 'x::a::', edit('b')).map((l) => [l.key, l.quantity]),
+    [['x::b::', 5]]
+  );
+  assert.deepEqual(
+    replaceLine(lines, 'x::a::', edit('a')).map((l) => l.quantity),
+    [3, 2]
+  );
 });
