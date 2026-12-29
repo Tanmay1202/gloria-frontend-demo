@@ -7,7 +7,6 @@ import {
   X,
   UtensilsCrossed,
   Gift,
-  Info,
   Sparkles,
   Tag,
   CheckCircle2,
@@ -25,6 +24,7 @@ import MenuSection, { goToCategory } from '../components/MenuSection';
 import OrderPanel from '../components/OrderPanel';
 import OrderTrackerModal from '../components/OrderTrackerModal';
 import ItemCustomizeModal from '../components/ItemCustomizeModal';
+import DishCard from '../components/DishCard';
 import DishTable from '../components/DishTable';
 import StampCard from '../components/StampCard';
 import { packVisit, pairingsFor, readVisit, stampProgress } from '../lib/returning';
@@ -1092,67 +1092,13 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
 
           <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:mt-6 sm:gap-4 lg:grid-cols-4">
             {featuredItems.map((item) => (
-              <div
+              <DishCard
                 key={item.id}
-                data-dish-card
-                className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-white transition hover:border-brand-500/60 sm:rounded-2xl"
-              >
-                {item.image_url && (
-                  <button
-                    type="button"
-                    onClick={() => openDish(item)}
-                    className="relative aspect-[4/3] overflow-hidden bg-cream-50 text-left"
-                  >
-                    <img
-                      data-dish={item.id}
-                      src={item.image_url}
-                      alt={item.name}
-                      loading="lazy"
-                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                    />
-                    <span className="absolute bottom-1.5 right-1.5 rounded-lg bg-cream-50 px-2 py-0.5 text-[11px] font-bold tabular-nums text-brand-600 ring-1 ring-brand-500/35 sm:hidden">
-                      {formatCAD(item.price_cents)}
-                    </span>
-                  </button>
-                )}
-                <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-4">
-                  <div>
-                    <div className="flex items-start justify-between gap-1.5 sm:gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openDish(item)}
-                        className="flex-1 text-left"
-                      >
-                        <h3 className="text-[13px] font-bold leading-snug text-bark-900 line-clamp-2 sm:text-base">
-                          {item.name}
-                        </h3>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openDish(item)}
-                        aria-label={`Details for ${item.name}`}
-                        className="mt-0.5 shrink-0 rounded-full p-0.5 text-bark-500 hover:text-brand-700 sm:hidden"
-                      >
-                        <Info className="h-3.5 w-3.5" />
-                      </button>
-                      <span className="hidden shrink-0 text-sm font-bold tabular-nums text-brand-600 sm:inline">
-                        {formatCAD(item.price_cents)}
-                      </span>
-                    </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-bark-500 line-clamp-3">
-                      {item.description}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleItemClick(item)}
-                    aria-label={`Order Now: ${item.name}`}
-                    className="mt-2.5 w-full rounded-lg border border-brand-500/40 bg-cream-50 py-1.5 min-h-[40px] text-[11px] font-bold text-brand-600 transition hover:bg-brand-500 hover:text-white sm:mt-4 sm:rounded-xl sm:py-2 sm:text-xs"
-                  >
-                    + Order Now
-                  </button>
-                </div>
-              </div>
+                item={item}
+                inCart={cartQuantityByItemId[item.id] || 0}
+                onOpen={openDish}
+                onOrder={handleItemClick}
+              />
             ))}
           </div>
         </section>

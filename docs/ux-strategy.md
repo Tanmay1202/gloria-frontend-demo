@@ -36,7 +36,7 @@ a set table: four real dishes on a Bavarian cloth that turns like a lazy Susan. 
 the front is served up to you, with its price and an Order Now button.
 
 That is the one bold element. Everything around it is quiet: flat cream, one red for actions, the
-client's own lettering, and photos that show the whole plate in the menu.
+client's own lettering, and photos that show the whole plate once a dish is opened.
 
 ## Motion rules
 
@@ -54,7 +54,7 @@ client's own lettering, and photos that show the whole plate in the menu.
 **Decide faster**
 - Orderable 3D table on the first screen, usable by drag, swipe or keyboard-friendly buttons
 - Opening time, address with directions, and delivery fee next to it
-- Featured dishes as compact photo cards, two per row on phones, with the price on the photo
+- Every dish on the same compact photo card, two per row on phones, with the price on the photo
 - The category bar jumps through the menu and always highlights where you are
 
 **Order with confidence**
