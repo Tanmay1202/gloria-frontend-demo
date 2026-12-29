@@ -272,6 +272,33 @@ export function formToPayload(form, menuItems, timezone) {
   };
 }
 
+function discountOn(offer, cents) {
+  if (offer.reward_type === 'fixed_discount') return Math.min(cents, offer.discount_cents || 0);
+  if (offer.reward_type !== 'pct_discount') return 0;
+  const off = Math.round((cents * (offer.discount_pct || 0)) / 100);
+  return Math.min(cents, off, offer.max_discount_cents ?? Infinity);
+}
+
+/** Says which orders an offer would make completely free, or '' if none. Loyalty rewards are earned. */
+export function freeOrderWarning(offer) {
+  if (kindOf(offer) === 'loyalty') return '';
+  const min = offer.min_subtotal_cents || 0;
+  if (discountOn(offer, Math.max(min, 1)) < Math.max(min, 1)) return '';
+  const upTo = offer.reward_type === 'fixed_discount' ? offer.discount_cents : offer.max_discount_cents;
+  if (upTo == null) return min > 0 ? `Every order of ${money(min)} or more would be free.` : 'Every order would be free.';
+  if (min === upTo) return `An order of ${money(min)} would be free.`;
+  return min > 0
+    ? `Orders from ${money(min)} to ${money(upTo)} would be free.`
+    : `Every order of ${money(upTo)} or less would be free.`;
+}
+
+/** What the smallest order that qualifies (or a $15 one, if there is no minimum) would come to. */
+export function offerExample(offer) {
+  const cents = offer.min_subtotal_cents > 0 ? offer.min_subtotal_cents : 1500;
+  const off = discountOn(offer, cents);
+  return off > 0 ? `Example: a ${money(cents)} order becomes ${money(cents - off)}, before tax.` : '';
+}
+
 // Running, scheduled, ended, used up or off: what the owner sees next to an offer.
 export function offerStatus(offer, now = new Date()) {
   if (!offer.is_active) return 'Off';

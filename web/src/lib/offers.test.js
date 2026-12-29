@@ -4,10 +4,12 @@ import {
   dateToUtc,
   describeOffer,
   formToPayload,
+  freeOrderWarning,
   loyaltyProgress,
   kindFor,
   newCustomForm,
   newOfferForm,
+  offerExample,
   offerToForm,
   utcToDate,
   validateOffer,
@@ -130,4 +132,22 @@ test('automatic wording follows the numbers when an offer is edited', () => {
   assert.match(edited.description, /^20% off/);
   const named = offerToForm({ ...saved, title: 'Oktoberfest' }, TZ);
   assert.equal(formToPayload({ ...named, discount_pct: '20' }, items, TZ).title, 'Oktoberfest');
+});
+
+test('an offer that could make orders free is called out', () => {
+  const warn = (extra) =>
+    freeOrderWarning(formToPayload({ ...newCustomForm(items), title: 'Deal', ...extra }, items, TZ));
+  const fixed = { reward_type: 'fixed_discount', discount_dollars: '20' };
+  assert.equal(warn(fixed), 'Every order of $20 or less would be free.');
+  assert.equal(warn({ ...fixed, min_subtotal_dollars: '15' }), 'Orders from $15 to $20 would be free.');
+  assert.equal(warn({ ...fixed, min_subtotal_dollars: '20' }), 'An order of $20 would be free.');
+  assert.equal(warn({ ...fixed, min_subtotal_dollars: '40' }), '');
+  assert.equal(warn({ discount_pct: '100' }), 'Every order would be free.');
+  assert.equal(warn({ discount_pct: '100', max_discount_dollars: '10' }), 'Every order of $10 or less would be free.');
+  assert.equal(warn({ discount_pct: '10' }), '');
+  assert.equal(warn({ discount_pct: '' }), '');
+  assert.equal(warn({ reward_type: 'free_item', kind: 'free_item' }), '');
+  assert.equal(warn({ ...fixed, kind: 'loyalty' }), '');
+  const forty = formToPayload({ ...newCustomForm(items), ...fixed, min_subtotal_dollars: '40' }, items, TZ);
+  assert.equal(offerExample(forty), 'Example: a $40 order becomes $20, before tax.');
 });

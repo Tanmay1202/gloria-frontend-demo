@@ -7,6 +7,7 @@ import {
   Plus,
   SlidersHorizontal,
   Sparkles,
+  TriangleAlert,
   X,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -19,10 +20,12 @@ import {
   audienceOf,
   describeOffer,
   formToPayload,
+  freeOrderWarning,
   kindFor,
   loyaltyProgress,
   newCustomForm,
   newOfferForm,
+  offerExample,
   offerStatus,
   offerToForm,
   validateOffer,
@@ -152,7 +155,8 @@ export default function AdminOffersTab({ menuItems, settings }) {
 
   const update = (changes) => {
     setFormError('');
-    setForm((prev) => ({ ...prev, ...changes }));
+    // Changing the offer asks again about free orders
+    setForm((prev) => ({ ...prev, acceptFree: false, ...changes }));
   };
 
   const openDialog = (nextForm) => {
@@ -166,6 +170,10 @@ export default function AdminOffersTab({ menuItems, settings }) {
     const problem = validateOffer(form);
     if (problem) {
       setFormError(problem);
+      return;
+    }
+    if (warning && !form.acceptFree) {
+      setFormError('Set a minimum order, or tick the box to say free orders are fine.');
       return;
     }
     setFormError('');
@@ -196,7 +204,9 @@ export default function AdminOffersTab({ menuItems, settings }) {
     setBusyId(null);
   };
 
-  const toggleActive = (offer) =>
+  const toggleActive = (offer) => {
+    const risk = offer.is_active ? '' : freeOrderWarning(offer);
+    if (risk && !window.confirm(`${risk} Switch on "${offer.title}" anyway?`)) return;
     runOnOffer(
       offer,
       supabase
@@ -204,6 +214,7 @@ export default function AdminOffersTab({ menuItems, settings }) {
         .update({ is_active: !offer.is_active, updated_at: new Date().toISOString() })
         .eq('id', offer.id)
     );
+  };
 
   const deleteOffer = (offer) => {
     if (
@@ -215,7 +226,14 @@ export default function AdminOffersTab({ menuItems, settings }) {
     runOnOffer(offer, supabase.from('offers').delete().eq('id', offer.id));
   };
 
-  const preview = form && !validateOffer(form) ? formToPayload(form, menuItems, tz) : null;
+  const draft = form ? formToPayload(form, menuItems, tz) : null;
+  const preview = form && !validateOffer(form) ? draft : null;
+  const warning = draft ? freeOrderWarning(draft) : '';
+  const example = preview ? offerExample(preview) : '';
+  // Twice the discount, so customers always pay at least half
+  const saferMinimum = draft
+    ? String(((draft.discount_cents || draft.max_discount_cents || 0) * 2) / 100)
+    : '0';
 
   return (
     <div className="space-y-5">
@@ -282,6 +300,12 @@ export default function AdminOffersTab({ menuItems, settings }) {
                     </span>
                   </div>
                   <p className="mt-0.5 text-sm text-stone-600">{describeOffer(offer)}</p>
+                  {freeOrderWarning(offer) && (
+                    <p className="mt-1 flex items-start gap-1.5 text-sm font-semibold text-amber-800">
+                      <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                      {freeOrderWarning(offer)}
+                    </p>
+                  )}
                   <p className="mt-1 text-xs text-muted">
                     {offer.activation_mode === 'code' ? (
                       <>
@@ -548,6 +572,35 @@ export default function AdminOffersTab({ menuItems, settings }) {
                     />
                   </Field>
                 </div>
+
+                {warning ? (
+                  <div
+                    role="alert"
+                    className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+                  >
+                    <p className="flex items-start gap-2 font-bold">
+                      <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                      {warning}
+                    </p>
+                    {saferMinimum !== '0' && (
+                      <button
+                        type="button"
+                        onClick={() => update({ min_subtotal_dollars: saferMinimum })}
+                        className="min-h-[40px] rounded-xl bg-amber-900 px-4 py-2 font-bold text-white hover:bg-ink"
+                      >
+                        Set the minimum order to ${saferMinimum}
+                      </button>
+                    )}
+                    <Check
+                      checked={Boolean(form.acceptFree)}
+                      onChange={(acceptFree) => update({ acceptFree })}
+                    >
+                      I want these orders to be free
+                    </Check>
+                  </div>
+                ) : (
+                  example && <p className="text-sm text-muted">{example}</p>
+                )}
 
                 <Choices
                   label="How do they get it?"
