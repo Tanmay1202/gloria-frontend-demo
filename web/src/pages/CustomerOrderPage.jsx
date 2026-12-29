@@ -7,6 +7,7 @@ import {
   X,
   UtensilsCrossed,
   Gift,
+  Info,
   Sparkles,
   Tag,
   CheckCircle2,
@@ -24,7 +25,6 @@ import MenuSection, { goToCategory } from '../components/MenuSection';
 import OrderPanel from '../components/OrderPanel';
 import OrderTrackerModal from '../components/OrderTrackerModal';
 import ItemCustomizeModal from '../components/ItemCustomizeModal';
-import PlatePhoto from '../components/PlatePhoto';
 import DishTable from '../components/DishTable';
 import StampCard from '../components/StampCard';
 import { packVisit, pairingsFor, readVisit, stampProgress } from '../lib/returning';
@@ -769,7 +769,7 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
             }`}
           >
             <a href="#featured" className="whitespace-nowrap transition hover:text-brand-700">
-              Favourites
+              Featured
             </a>
             <a href="#menu" className="whitespace-nowrap transition hover:text-brand-700">
               Menu
@@ -1070,94 +1070,90 @@ export default function CustomerOrderPage({ onNavigateAdmin }) {
         </section>
       )}
 
-      {/* FAVOURITES: one lead dish and a short list */}
+      {/* FEATURED: two cards per row on phones, four on desktop */}
       {featuredItems.length > 0 && (
-        <section id="featured" className="mx-auto w-full max-w-7xl px-3.5 py-7 sm:px-6 sm:py-14">
-          <h2 className="font-display text-2xl leading-tight text-bark-900 sm:text-4xl">
-            House favourites
-          </h2>
-          <div className="mt-4 grid gap-5 sm:mt-6 lg:grid-cols-12 lg:gap-10">
-            {featuredItems.slice(0, 1).map((item) => (
-              <article key={item.id} data-dish-card className="min-w-0 lg:col-span-7">
-                <button
-                  type="button"
-                  onClick={() => openDish(item)}
-                  aria-label={`View photo of ${item.name}`}
-                  className="block w-full"
-                >
-                  <PlatePhoto
-                    src={item.image_url}
-                    alt={item.name}
-                    dishId={item.id}
-                    className="aspect-[4/3] w-full rounded-3xl sm:aspect-[16/10]"
-                  />
-                </button>
-                <div className="mt-3 flex items-start justify-between gap-4 sm:mt-4">
-                  <div className="min-w-0">
-                    <h3 className="font-display text-xl leading-tight text-bark-900 sm:text-2xl">
-                      {item.name}
-                    </h3>
-                    <p className="mt-1 max-w-prose text-sm leading-relaxed text-bark-500">
-                      {item.description}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-lg font-bold tabular-nums text-brand-600">
-                      {formatCAD(item.price_cents)}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => handleItemClick(item)}
-                      aria-label={`Order Now: ${item.name}`}
-                      className="mt-1.5 min-h-[44px] rounded-xl bg-brand-500 px-5 text-sm font-bold text-white transition hover:bg-brand-700 active:scale-[0.98]"
-                    >
-                      Order Now
-                    </button>
-                  </div>
-                </div>
-              </article>
-            ))}
-            <ul className="flex min-w-0 flex-col divide-y divide-line border-y border-line lg:col-span-5">
-              {featuredItems.slice(1, 4).map((item) => (
-                <li
-                  key={item.id}
-                  data-dish-card
-                  className="grid flex-1 grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-4 py-4 sm:grid-cols-[10rem_minmax(0,1fr)]"
-                >
+        <section id="featured" className="mx-auto w-full max-w-7xl px-3.5 py-5 sm:px-6 sm:py-10">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-widest text-brand-600 sm:text-xs">
+                Guest Favourites
+              </p>
+              <h2 className="mt-0.5 font-display text-xl font-bold text-bark-900 sm:mt-1 sm:text-3xl">
+                Featured Bavarian Delicacies
+              </h2>
+            </div>
+            <a
+              href="#menu"
+              className="text-xs font-bold uppercase tracking-wider text-brand-600 hover:underline"
+            >
+              Full Menu &rarr;
+            </a>
+          </div>
+
+          <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:mt-6 sm:gap-4 lg:grid-cols-4">
+            {featuredItems.map((item) => (
+              <div
+                key={item.id}
+                data-dish-card
+                className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-white transition hover:border-brand-500/60 sm:rounded-2xl"
+              >
+                {item.image_url && (
                   <button
                     type="button"
                     onClick={() => openDish(item)}
-                    aria-label={`View photo of ${item.name}`}
+                    className="relative aspect-[4/3] overflow-hidden bg-cream-50 text-left"
                   >
-                    <PlatePhoto
+                    <img
+                      data-dish={item.id}
                       src={item.image_url}
                       alt={item.name}
-                      dishId={item.id}
-                      className="aspect-[4/3] w-full rounded-2xl"
+                      loading="lazy"
+                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                     />
+                    <span className="absolute bottom-1.5 right-1.5 rounded-lg bg-cream-50 px-2 py-0.5 text-[11px] font-bold tabular-nums text-brand-600 ring-1 ring-brand-500/35 sm:hidden">
+                      {formatCAD(item.price_cents)}
+                    </span>
                   </button>
-                  <div className="min-w-0">
-                    <h3 className="text-base font-bold leading-snug text-bark-900">{item.name}</h3>
-                    <p className="mt-0.5 text-[13px] leading-snug text-bark-500">
-                      {item.description}
-                    </p>
-                    <div className="mt-2 flex items-center justify-between gap-3">
-                      <p className="font-bold tabular-nums text-brand-600">
-                        {formatCAD(item.price_cents)}
-                      </p>
+                )}
+                <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-4">
+                  <div>
+                    <div className="flex items-start justify-between gap-1.5 sm:gap-2">
                       <button
                         type="button"
-                        onClick={() => handleItemClick(item)}
-                        aria-label={`Order Now: ${item.name}`}
-                        className="min-h-[40px] shrink-0 rounded-xl bg-brand-500 px-4 text-xs font-bold text-white transition hover:bg-brand-700 active:scale-[0.98]"
+                        onClick={() => openDish(item)}
+                        className="flex-1 text-left"
                       >
-                        Order Now
+                        <h3 className="text-[13px] font-bold leading-snug text-bark-900 line-clamp-2 sm:text-base">
+                          {item.name}
+                        </h3>
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => openDish(item)}
+                        aria-label={`Details for ${item.name}`}
+                        className="mt-0.5 shrink-0 rounded-full p-0.5 text-bark-500 hover:text-brand-700 sm:hidden"
+                      >
+                        <Info className="h-3.5 w-3.5" />
+                      </button>
+                      <span className="hidden shrink-0 text-sm font-bold tabular-nums text-brand-600 sm:inline">
+                        {formatCAD(item.price_cents)}
+                      </span>
                     </div>
+                    <p className="mt-1.5 text-xs leading-relaxed text-bark-500 line-clamp-3">
+                      {item.description}
+                    </p>
                   </div>
-                </li>
-              ))}
-            </ul>
+                  <button
+                    type="button"
+                    onClick={() => handleItemClick(item)}
+                    aria-label={`Order Now: ${item.name}`}
+                    className="mt-2.5 w-full rounded-lg border border-brand-500/40 bg-cream-50 py-1.5 min-h-[40px] text-[11px] font-bold text-brand-600 transition hover:bg-brand-500 hover:text-white sm:mt-4 sm:rounded-xl sm:py-2 sm:text-xs"
+                  >
+                    + Order Now
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         </section>
       )}
